@@ -37,6 +37,25 @@ ENV HOME=/home/ci
 USER ci
 RUN --network=none ci-doctor --web
 
+FROM compiler AS audit
+RUN cargo install --locked --version 0.22.2 cargo-audit
+
+FROM hadolint/hadolint:v2.12.0 AS linter
+FROM web AS e2e
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc libc6-dev make pkg-config libssl-dev jq curl shellcheck util-linux \
+    && rm -rf /var/lib/apt/lists/* \
+    && /opt/web/bin/pip install --no-cache-dir 'cryptography>=46' 'websockets>=15' \
+       html5lib==1.1 'tinycss2>=1.4,<2' check-jsonschema ansible-core
+COPY --from=compiler /toolchain /opt/rust
+COPY --from=audit /usr/local/cargo/bin/cargo-audit /usr/local/bin/
+COPY --from=linter /bin/hadolint /usr/local/bin/
+COPY --from=tools /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose
+ENV PATH="/opt/rust/bin:${PATH}"
+USER ci
+RUN --network=none ci-doctor --e2e
+
 FROM common AS docker
 RUN apt-get update && apt-get install -y --no-install-recommends jq \
     && rm -rf /var/lib/apt/lists/*

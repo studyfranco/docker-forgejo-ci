@@ -57,7 +57,9 @@ scripts/build web
 grep -q -- '--target web --build-arg CHANNEL=trixie' "$TRACE"
 grep -qx 'run --rm --network none forgejo-ci:web ci-doctor --web' "$TRACE"
 if DOCKER_HOST=unix:///invalid scripts/ci-doctor --web >/dev/null 2>&1; then exit 1; fi
-for channel in stable testing rust web; do
+scripts/build e2e
+grep -qx 'run --rm --network none forgejo-ci:e2e ci-doctor --e2e' "$TRACE"
+for channel in stable testing rust web e2e; do
   scripts/publish "$channel" >/dev/null 2>&1
   grep -qx "push ghcr.io/example/ci:$channel" "$TRACE"
 done

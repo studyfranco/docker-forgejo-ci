@@ -19,8 +19,18 @@ A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Act
 | `ghcr.io/studyfranco/docker-forgejo-ci:testing` | `debian:testing-slim` | Integration trials |
 | `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `debian:trixie-slim` | Cargo jobs without Docker |
 | `ghcr.io/studyfranco/docker-forgejo-ci:web` | `debian:trixie-slim` | Playwright Python with Chromium and Firefox |
+| `ghcr.io/studyfranco/docker-forgejo-ci:e2e` | `web` | Integrated Rust portal acceptance |
 
-The slim Debian parents avoid inheriting administration tools. Shared dependencies include Bash, Git over HTTPS, CA certificates, tar, gzip, Python 3 and the standalone Node 24 runtime for JavaScript actions such as checkout. SSH submodules require migration to HTTPS. No npm, SSH client, curl executable, wget or sudo. The Docker channels add jq, Docker CLI 29 and Buildx. They omit Compose and the daemon.
+The slim Debian parents avoid inheriting administration tools. Shared dependencies include Bash, Git over HTTPS, CA certificates, tar, gzip, Python 3 and the standalone Node 24 runtime for JavaScript actions such as checkout. SSH submodules require migration to HTTPS. No npm, SSH client, wget or sudo. Only the e2e target installs curl. The Docker channels add jq, Docker CLI 29 and Buildx. They omit Compose and the daemon.
+
+## Integrated portal runner
+
+The `e2e` tag combines the web image with Rust and the validation tools for simply_stream_pod.
+Use [runner-e2e.yml](examples/runner-e2e.yml) and [e2e-check.yml](.forgejo/workflows/e2e-check.yml).
+Use a writable checkout for UID 10001, no Docker socket, no registry credentials.
+The Compose standalone binary validates configuration only. curl exercises test host scripts.
+Provision Cargo dependencies and RustSec data before the offline checks.
+This runner is separate from the trusted image publisher.
 
 ## Web runner
 
@@ -95,6 +105,7 @@ scripts/build stable
 scripts/build testing
 scripts/build rust
 scripts/build web
+scripts/build e2e
 ```
 
 The first command runs offline contract tests with test doubles. Actual builds need Docker with Buildx and Internet access. The weekly workflow refreshes floating upstream images with `--pull`.

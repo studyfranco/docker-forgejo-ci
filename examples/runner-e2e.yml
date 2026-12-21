@@ -1,0 +1,9 @@
+# Separate runner process and registration. Never merge with runner-config.yml.
+runner:
+  capacity: 1
+  labels:
+    - "e2e:docker://ghcr.io/studyfranco/docker-forgejo-ci:e2e"
+container:
+  docker_host: "-"
+  privileged: false
+  valid_volumes: []

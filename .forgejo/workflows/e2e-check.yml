@@ -1,0 +1,12 @@
+name: Check E2E runner
+"on":
+  workflow_dispatch: {}
+jobs:
+  probe:
+    runs-on: e2e
+    steps:
+      - run: ci-doctor --e2e
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: test -w . && git rev-parse --verify HEAD
