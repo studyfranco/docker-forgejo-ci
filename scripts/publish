@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "${GITHUB_EVENT_NAME:-}" == push || "${GITHUB_EVENT_NAME:-}" == schedule || "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]]
+[[ "${GITHUB_REF:-}" == refs/heads/main ]]
+channel=${1:?channel}
+[[ "$channel" == stable || "$channel" == testing ]]
+image="ghcr.io/${GITHUB_REPOSITORY,,}"
+candidate="$image:$channel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+export DOCKER_CONFIG
+DOCKER_CONFIG=$(mktemp -d)
+trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+printf '%s' "${GHCR_TOKEN:?missing GitHub token}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+unset GHCR_TOKEN
+push_digest() {
+  local ref=$1 digest
+  docker tag "forgejo-ci:$channel" "$ref"
+  docker push "$ref" | tee "$DOCKER_CONFIG/push.log" >&2
+  digest=$(awk '/digest: sha256:/ {print $3}' "$DOCKER_CONFIG/push.log")
+  [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || return 1
+  printf '%s' "$digest"
+}
+digest=$(push_digest "$candidate")
+cosign sign --yes "$image@$digest"
+promoted=$(push_digest "$image:$channel")
+[[ "$promoted" == "$digest" ]]
+printf 'Published %s:%s at %s\n' "$image" "$channel" "$digest" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,11 @@
+name: Check docker runner
+"on":
+  workflow_dispatch: {}
+jobs:
+  probe:
+    runs-on: 'docker'
+    timeout-minutes: 10
+    steps:
+      - name: Test the configured job environment without publishing
+        shell: bash
+        run: ci-doctor --build

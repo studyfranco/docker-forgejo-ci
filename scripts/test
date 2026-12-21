@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Offline contract tests. Real Docker builds are exercised separately in CI.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for file in scripts/*; do bash -n "$file"; done
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+export TRACE="$tmp/events" GITHUB_REPOSITORY=Example/CI GITHUB_ACTOR=test
+export GITHUB_RUN_ID=17 GITHUB_RUN_ATTEMPT=2 GITHUB_STEP_SUMMARY="$tmp/summary"
+unset GHCR_TOKEN
+cat > "$tmp/docker" <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+echo "$*" >> "$TRACE"
+case "$1" in
+  login) read -r -d '' value || [[ "$value" == fake ]] ;;
+  push) printf 'tag: digest: sha256:%064d size: 12\n' 0 ;;
+  version) [[ "${NO_ENGINE:-}" != yes ]] ;;
+  buildx)
+    if [[ "$2" == build ]]; then
+      while [[ $# -gt 1 ]]; do
+        if [[ "$1" == --metadata-file ]]; then echo '{"image":1}' > "$2"; fi
+        shift
+      done
+    fi ;;
+esac
+MOCK
+cat > "$tmp/cosign" <<'MOCK'
+#!/usr/bin/env bash
+echo "$*" >> "$TRACE"
+[[ "${FAIL_SIGN:-}" != yes ]]
+MOCK
+chmod +x "$tmp/docker" "$tmp/cosign"
+export PATH="$tmp:$PATH"
+# Supply minimal test doubles only when a developer machine lacks Node or jq.
+for tool in jq node; do
+  if ! command -v "$tool" >/dev/null; then ln -s /bin/true "$tmp/$tool"; fi
+done
+# Node version is verified by the real container build.
+ln -sf /bin/true "$tmp/node"
+if scripts/build wrong >/dev/null 2>&1; then exit 1; fi
+if GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/heads/main scripts/publish stable; then exit 1; fi
+if GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/other scripts/publish testing; then exit 1; fi
+[[ ! -e "$TRACE" ]]
+scripts/ci-doctor --tools >/dev/null
+if NO_ENGINE=yes scripts/ci-doctor --build >/dev/null 2>&1; then exit 1; fi
+scripts/ci-doctor --build >/dev/null
+[[ $(grep -c '^buildx build ' "$TRACE") == 2 ]]
+export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main GHCR_TOKEN=fake
+if FAIL_SIGN=yes scripts/publish stable >/dev/null 2>&1; then exit 1; fi
+if grep -qx 'push ghcr.io/example/ci:stable' "$TRACE"; then exit 1; fi
+for channel in stable testing; do
+  scripts/publish "$channel" >/dev/null 2>&1
+  grep -qx "push ghcr.io/example/ci:$channel" "$TRACE"
+done
+if grep -q fake "$TRACE"; then exit 1; fi
+echo 'Offline checks passed'
