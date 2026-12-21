@@ -2,7 +2,7 @@
 # Offline contract tests. Real Docker builds are exercised separately in CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for file in scripts/*; do bash -n "$file"; done
+for file in scripts/*; do [[ "$file" == *.py ]] && continue; bash -n "$file"; done
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 export TRACE="$tmp/events" GITHUB_REPOSITORY=Example/CI GITHUB_ACTOR=test
@@ -53,7 +53,11 @@ scripts/build rust
 grep -q -- '--target rust --build-arg CHANNEL=trixie' "$TRACE"
 grep -qx 'run --rm --network none forgejo-ci:rust ci-doctor --rust' "$TRACE"
 if DOCKER_HOST=unix:///invalid scripts/ci-doctor --rust >/dev/null 2>&1; then exit 1; fi
-for channel in stable testing rust; do
+scripts/build web
+grep -q -- '--target web --build-arg CHANNEL=trixie' "$TRACE"
+grep -qx 'run --rm --network none forgejo-ci:web ci-doctor --web' "$TRACE"
+if DOCKER_HOST=unix:///invalid scripts/ci-doctor --web >/dev/null 2>&1; then exit 1; fi
+for channel in stable testing rust web; do
   scripts/publish "$channel" >/dev/null 2>&1
   grep -qx "push ghcr.io/example/ci:$channel" "$TRACE"
 done

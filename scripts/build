@@ -4,8 +4,9 @@ cd "$(dirname "$0")/.."
 channel=${1:-stable}
 case "$channel" in
   stable|testing) target=docker; base=$channel; check=--tools ;;
+  web) target=web; base=trixie; check=--web ;;
   rust) target=rust; base=trixie; check=--rust ;;
-  *) echo 'Expected stable, testing or rust' >&2; exit 64 ;;
+  *) echo 'Expected stable, testing, rust or web' >&2; exit 64 ;;
 esac
 docker buildx build --pull --load --platform linux/amd64 \
   --target "$target" --build-arg "CHANNEL=$base" \

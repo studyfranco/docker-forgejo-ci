@@ -1,0 +1,12 @@
+name: Check Web runner
+"on":
+  workflow_dispatch: {}
+jobs:
+  probe:
+    runs-on: web
+    steps:
+      - run: ci-doctor --web
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: test -w . && git rev-parse --verify HEAD

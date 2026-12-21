@@ -3,7 +3,7 @@ set -euo pipefail
 [[ "${GITHUB_EVENT_NAME:-}" == push || "${GITHUB_EVENT_NAME:-}" == schedule || "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]]
 [[ "${GITHUB_REF:-}" == refs/heads/main ]]
 channel=${1:?channel}
-[[ "$channel" == stable || "$channel" == testing || "$channel" == rust ]]
+[[ "$channel" == stable || "$channel" == testing || "$channel" == rust || "$channel" == web ]]
 image="ghcr.io/${GITHUB_REPOSITORY,,}"
 candidate="$image:$channel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 export DOCKER_CONFIG

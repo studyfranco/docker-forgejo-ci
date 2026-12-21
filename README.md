@@ -7,7 +7,7 @@
 
 </div>
 
-A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Actions builds and signs it on hosted VMs. Forgejo Runner pulls it when a job requests the `docker` or `rust` label. The runner service and Docker daemon remain separate.
+A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Actions builds and signs it on hosted VMs. Forgejo Runner pulls it when a job requests the `docker`, `rust` or `web` label. The runner service and Docker daemon remain separate.
 
 [Images](#images) · [First publication](#first-publication) · [Runner setup](#runner-setup) · [Verification](#verification) · [Troubleshooting](#troubleshooting)
 
@@ -18,8 +18,28 @@ A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Act
 | `ghcr.io/studyfranco/docker-forgejo-ci:stable` | `debian:stable-slim` | Default for the pods |
 | `ghcr.io/studyfranco/docker-forgejo-ci:testing` | `debian:testing-slim` | Integration trials |
 | `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `debian:trixie-slim` | Cargo jobs without Docker |
+| `ghcr.io/studyfranco/docker-forgejo-ci:web` | `debian:trixie-slim` | Playwright Python with Chromium and Firefox |
 
 The slim Debian parents avoid inheriting administration tools. Shared dependencies include Bash, Git over HTTPS, CA certificates, tar, gzip, Python 3 and the standalone Node 24 runtime for JavaScript actions such as checkout. SSH submodules require migration to HTTPS. No npm, SSH client, curl executable, wget or sudo. The Docker channels add jq, Docker CLI 29 and Buildx. They omit Compose and the daemon.
+
+## Web runner
+
+Register [runner-web.yml](examples/runner-web.yml) separately from the Docker builder. Make the workspace writable by UID 10001. Keep registry secrets and Docker sockets out of browser jobs. Run [web-check.yml](.forgejo/workflows/web-check.yml) to verify the runner and checkout. The offline probe exercises touch, click, form input and Enter at 390 and 1440 pixels in both browsers. It tests the environment only.
+
+For a repository with its own Playwright Python script, use the bundled virtual environment via `python3` on PATH. The browsers are installed during the image build. No project installation is required for a standalone script using only Playwright and the standard library.
+
+```yaml
+jobs:
+  portal:
+    runs-on: web
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 tests/test_ui_smoke.py
+```
+
+See [web-check.py](scripts/web-check.py) for a self-contained example. For a live application, start its server separately and wait for readiness before opening the page. Update the Playwright pin in Dockerfile to refresh both bundled browser versions.
 
 ## Rust runner
 
@@ -38,7 +58,7 @@ The image includes stable Rust 1.x, Cargo, rustfmt, Clippy, GCC and libc headers
 
 Keep the existing global Node runner unchanged. Register a separate runner for the trusted catalogue repository under **Settings → Actions → Runners**. Use an isolated build VM or a disposable build environment with a dedicated Docker daemon, not a production host. Jobs with access to the Docker socket effectively control that daemon and may control its host. Do not run untrusted PRs here. A label alone is not an access boundary.
 
-Merge [the configuration fragment](examples/runner-config.yml) into the new runner's generated configuration. Preserve its registration file and connection settings. Restart the runner daemon and confirm the `docker` or `rust` label is online. If the runner itself runs in a container, it must already have access to the dedicated daemon's Unix socket at the same path. The automount option only shares a Unix socket. It cannot forward a TCP endpoint into the job. For a remote daemon use a separately secured connection with client authentication and credentials delivered at runtime.
+Merge [the configuration fragment](examples/runner-config.yml) into the new runner's generated configuration. Preserve its registration file and connection settings. Restart the runner daemon and confirm the `docker`, `rust` or `web` label is online. If the runner itself runs in a container, it must already have access to the dedicated daemon's Unix socket at the same path. The automount option only shares a Unix socket. It cannot forward a TCP endpoint into the job. For a remote daemon use a separately secured connection with client authentication and credentials delivered at runtime.
 
 An image update in GHCR does not automatically replace a cached local image. Refresh the tag on the daemon used by the runner before the next job.
 
@@ -74,6 +94,7 @@ scripts/test
 scripts/build stable
 scripts/build testing
 scripts/build rust
+scripts/build web
 ```
 
 The first command runs offline contract tests with test doubles. Actual builds need Docker with Buildx and Internet access. The weekly workflow refreshes floating upstream images with `--pull`.

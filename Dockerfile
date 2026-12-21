@@ -23,6 +23,20 @@ ENV PATH="/opt/rust/bin:${PATH}" HOME=/home/ci
 USER ci
 RUN --network=none ci-doctor --rust
 
+FROM common AS web
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers PATH="/opt/web/bin:${PATH}"
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv \
+    && python3 -m venv /opt/web \
+    && /opt/web/bin/pip install --no-cache-dir playwright==1.66.1 \
+    && playwright install --with-deps chromium firefox \
+    && chmod -R a+rX /opt/browsers \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 ci
+COPY scripts/web-check.py /opt/web-check.py
+ENV HOME=/home/ci
+USER ci
+RUN --network=none ci-doctor --web
+
 FROM common AS docker
 RUN apt-get update && apt-get install -y --no-install-recommends jq \
     && rm -rf /var/lib/apt/lists/*
