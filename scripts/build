@@ -2,10 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 channel=${1:-stable}
-case "$channel" in stable|testing) ;; *) echo 'Expected stable or testing' >&2; exit 64;; esac
+case "$channel" in
+  stable|testing) target=docker; base=$channel; check=--tools ;;
+  rust) target=rust; base=trixie; check=--rust ;;
+  *) echo 'Expected stable, testing or rust' >&2; exit 64 ;;
+esac
 docker buildx build --pull --load --platform linux/amd64 \
-  --build-arg "CHANNEL=$channel" \
+  --target "$target" --build-arg "CHANNEL=$base" \
   --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
   --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY:-studyfranco/docker-forgejo-ci}" \
   -t "forgejo-ci:$channel" .
-docker run --rm --network none "forgejo-ci:$channel" ci-doctor --tools
+docker run --rm --network none "forgejo-ci:$channel" ci-doctor "$check"

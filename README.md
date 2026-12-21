@@ -7,7 +7,7 @@
 
 </div>
 
-A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Actions builds and signs it on hosted VMs. Forgejo Runner pulls it when a job requests the `docker` label. The runner service and Docker daemon remain separate.
+A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Actions builds and signs it on hosted VMs. Forgejo Runner pulls it when a job requests the `docker` or `rust` label. The runner service and Docker daemon remain separate.
 
 [Images](#images) · [First publication](#first-publication) · [Runner setup](#runner-setup) · [Verification](#verification) · [Troubleshooting](#troubleshooting)
 
@@ -15,23 +15,30 @@ A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Act
 
 | Job image | Parent | Use |
 | --- | --- | --- |
-| `ghcr.io/studyfranco/docker-forgejo-ci:stable` | `docker-baseimages-debian:stable` | Default for the pods |
-| `ghcr.io/studyfranco/docker-forgejo-ci:testing` | `docker-baseimages-debian:testing` | Integration trials |
+| `ghcr.io/studyfranco/docker-forgejo-ci:stable` | `debian:stable-slim` | Default for the pods |
+| `ghcr.io/studyfranco/docker-forgejo-ci:testing` | `debian:testing-slim` | Integration trials |
+| `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `debian:trixie-slim` | Cargo jobs without Docker |
 
-Both channels use one Dockerfile and the [Debian base images](https://github.com/studyfranco/docker-baseimages-debian). Included tools are Node.js 24 for JavaScript actions, Docker CLI 29, Buildx, Compose, Git, SSH client, Bash, Python 3, jq, curl, tar and compression utilities. The image does not include dockerd, Rust or Chromium.
+The slim Debian parents avoid inheriting administration tools. Shared dependencies include Bash, Git over HTTPS, CA certificates, tar, gzip, Python 3 and the standalone Node 24 runtime for JavaScript actions such as checkout. SSH submodules require migration to HTTPS. No npm, SSH client, curl executable, wget or sudo. The Docker channels add jq, Docker CLI 29 and Buildx. They omit Compose and the daemon.
+
+## Rust runner
+
+Register a separate runner using [runner-rust.yml](examples/runner-rust.yml). Keep the daemon socket private to the runner with `docker_host: "-"`. Block network access to daemon APIs and avoid shared host mounts. Give this job no registry secret. Use `runs-on: rust` and try [rust-check.yml](.forgejo/workflows/rust-check.yml) before migrating projects. The job needs a workspace writable by UID 10001. Check volume ownership if checkout fails.
+
+The image includes stable Rust 1.x, Cargo, rustfmt, Clippy, GCC and libc headers. The probe compiles a dependency-free crate offline. Real projects need vendored dependencies or a populated cache for offline builds. Browser tests, cargo-audit, native development libraries beyond libc and STDD scripts require additional provisioning.
 
 ## First publication
 
 1. Create an empty Forgejo repository named `docker-forgejo-ci` and push `main`. Configure a push mirror to an empty GitHub repository with the same name. Allow the mirror to update workflow files. Enable GitHub Actions.
 2. On GitHub, inspect **Actions → Docker**. Pushes to main, Monday at 03:37 UTC and manual runs on main build both channels. The workflow derives the GHCR owner and image name from the actual GitHub repository. Adjust example URLs if its path differs.
-3. For each channel, the workflow tests the tools, builds a scratch image and a child on a disposable hosted VM, pushes a unique candidate, signs the digest using Cosign OIDC, then promotes that digest to the channel tag. PRs only build and check tools. They get no package write access and no Docker socket inside the image. Protect main. Signature metadata can become public.
+3. Docker channels build a scratch image and a child on a disposable hosted VM. Rust runs format, lint and unit tests without a mounted socket. Each channel pushes a unique candidate, signs the digest using Cosign OIDC, then promotes that digest to the channel tag. PRs only build and check tools. They get no package write access and no Docker socket inside the image. Protect main. Signature metadata can become public.
 4. Make the GHCR package public for anonymous pulls, or configure read access to GHCR for the runner before it starts a job. Verify the pull from the runner host. The bootstrap does not require the Forgejo registry token.
 
 ## Runner setup
 
 Keep the existing global Node runner unchanged. Register a separate runner for the trusted catalogue repository under **Settings → Actions → Runners**. Use an isolated build VM or a disposable build environment with a dedicated Docker daemon, not a production host. Jobs with access to the Docker socket effectively control that daemon and may control its host. Do not run untrusted PRs here. A label alone is not an access boundary.
 
-Merge [the configuration fragment](examples/runner-config.yml) into the new runner's generated configuration. Preserve its registration file and connection settings. Restart the runner daemon and confirm the `docker` label is online. If the runner itself runs in a container, it must already have access to the dedicated daemon's Unix socket at the same path. The automount option only shares a Unix socket. It cannot forward a TCP endpoint into the job. For a remote daemon use a separately secured connection with client authentication and credentials delivered at runtime.
+Merge [the configuration fragment](examples/runner-config.yml) into the new runner's generated configuration. Preserve its registration file and connection settings. Restart the runner daemon and confirm the `docker` or `rust` label is online. If the runner itself runs in a container, it must already have access to the dedicated daemon's Unix socket at the same path. The automount option only shares a Unix socket. It cannot forward a TCP endpoint into the job. For a remote daemon use a separately secured connection with client authentication and credentials delivered at runtime.
 
 An image update in GHCR does not automatically replace a cached local image. Refresh the tag on the daemon used by the runner before the next job.
 
@@ -66,6 +73,7 @@ The catalogue's publishing jobs use the Forgejo secret `REGISTRY_TOKEN` for thei
 scripts/test
 scripts/build stable
 scripts/build testing
+scripts/build rust
 ```
 
 The first command runs offline contract tests with test doubles. Actual builds need Docker with Buildx and Internet access. The weekly workflow refreshes floating upstream images with `--pull`.

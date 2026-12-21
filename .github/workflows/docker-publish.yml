@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: [stable, testing]
+        channel: [stable, testing, rust]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: [stable, testing]
+        channel: [stable, testing, rust]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -49,6 +49,7 @@ jobs:
       - run: scripts/test
       - run: scripts/build "${{ matrix.channel }}"
       - name: Check client and nested builds on the disposable hosted VM
+        if: matrix.channel != 'rust'
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "forgejo-ci:${{ matrix.channel }}" ci-doctor --build
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Publish tested image and sign digest

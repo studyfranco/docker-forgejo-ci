@@ -2,19 +2,34 @@
 # No secrets, no registry login, no general inspection of the host.
 set -euo pipefail
 case "${1:---tools}" in
-  --tools|--build) ;;
-  *) echo 'Usage: ci-doctor [--tools|--build]' >&2; exit 64 ;;
+  --tools|--build|--rust) ;;
+  *) echo 'Usage: ci-doctor [--tools|--build|--rust]' >&2; exit 64 ;;
 esac
-for tool in bash git tar curl python3 jq node docker; do
+for tool in bash git tar python3 node; do
   command -v "$tool" || { echo "Missing $tool" >&2; exit 1; }
 done
 git --version
 node -e 'if (Number(process.versions.node.split(".")[0]) < 24) process.exit(1); console.log(process.version)'
 python3 --version
+if [[ "${1:-}" == --rust ]]; then
+  [[ $(id -u) != 0 && -z ${DOCKER_HOST:-} && ! -S /var/run/docker.sock && ! -S /run/docker.sock ]] || {
+    echo 'Rust requires a non-root user and no Docker connection' >&2
+    exit 1
+  }
+  if command -v docker; then exit 1; fi
+  rustc --version
+  temp=$(mktemp -d)
+  trap 'rm -rf -- "$temp"' EXIT
+  cd "$temp"
+  cargo init --offline --lib --vcs none --name probe .
+  cargo fmt --check
+  cargo clippy --offline --all-targets -- -D warnings
+  cargo test --offline
+  exit 0
+fi
 jq --version
 docker --version
 docker buildx version
-docker compose version
 [[ "${1:---tools}" == --build ]] || exit 0
 if ! docker version --format '{{.Server.Version}}'; then
   echo 'Docker CLI works but the job cannot reach its build daemon. Check connection and isolation.' >&2
