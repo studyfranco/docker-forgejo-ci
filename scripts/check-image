@@ -2,7 +2,7 @@
 set -euo pipefail
 case "${1:-}" in
   stable|testing) check=--tools ;;
-  rust|web|e2e) check="--$1" ;;
+  common|rust|web|e2e) check="--$1" ;;
   *) exit 64 ;;
 esac
 docker run --rm --network none "forgejo-ci:$1" ci-doctor "$check"

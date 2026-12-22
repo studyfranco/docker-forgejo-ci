@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 channel=${1:-$(cat .image 2>/dev/null || echo stable)}
-case "$channel" in stable|testing|rust|web|e2e) ;; *) echo 'Unknown image' >&2; exit 64;; esac
+case "$channel" in stable|testing|common|rust|web|e2e) ;; *) echo 'Unknown image' >&2; exit 64;; esac
 context=.
 revision=$(git rev-parse HEAD)
 if [[ ! -f .image ]]; then
