@@ -13,10 +13,10 @@ on that branch. The default branch hosts the workflows and runner examples.
 
 GitHub Actions publishes signed images under `ghcr.io/studyfranco/docker-forgejo-ci`.
 Docker builds the three bases. Docker second publishes Rust and Web in parallel,
-then E2E. Push an image branch or manually start Docker on main to refresh the set.
+and Docker third builds E2E after both succeed. Push an image branch or manually start Docker on common to refresh the set.
 PRs build the proposed Dockerfile without publishing. Parent tags are resolved
 at build time. For reproducible deployments pin the runner image by digest.
 
-See the runner examples on main. Keep Docker access isolated from untrusted jobs.
+See the runner examples on common. Keep Docker access isolated from untrusted jobs.
 The Rust, Web and E2E profiles need no Docker socket. Browser checks run offline
 during the build. Run project-specific integration tests in the consuming repository.
