@@ -4,7 +4,7 @@
 runner:
   capacity: 1
   labels:
-    - "docker:docker://ghcr.io/studyfranco/docker-forgejo-ci:stable"
+    - "docker:docker://ghcr.io/studyfranco/docker-forgejo-ci:testing"
 container:
   # Only for a dedicated, isolated build daemon reached via a Unix socket.
   # Never point this at a production Docker daemon.

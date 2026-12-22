@@ -28,3 +28,13 @@ at build time. For reproducible deployments pin the runner image by digest.
 See the runner examples on common. Keep Docker access isolated from untrusted jobs.
 The Rust, Web and E2E profiles need no Docker socket. Browser checks run offline
 during the build. Run project-specific integration tests in the consuming repository.
+
+## Docker builds on Forgejo
+
+Use the dedicated `docker` runner label and the `:testing` job image in
+`examples/runner-config.yml`. The branch named `testing` provides Docker CLI
+and Buildx. The runner must supply a separate isolated Docker daemon.
+Restrict this runner to trusted workflows. Never give it production Docker access.
+Run **Check docker runner** on common to test a local scratch build without publishing.
+For rollback change both the runner mapping and any job-level image override to
+`:stable`. GitHub publication of these runner images remains on ubuntu-latest.
