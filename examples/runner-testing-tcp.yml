@@ -1,0 +1,14 @@
+# Merge ONLY into the dedicated testing runner config. No host port publishing.
+# Example for existing isolated, non-TLS DinD listening on TCP 2375.
+# Keep the real runner-to-DinD endpoint. "docker-in-docker" is an example name.
+runner:
+  capacity: 1
+  labels:
+    - "testing:docker://ghcr.io/studyfranco/docker-forgejo-ci:testing"
+  envs:
+    DOCKER_HOST: "tcp://testing-engine.docker.internal:2375"
+container:
+  docker_host: "tcp://docker-in-docker:2375"
+  options: "--add-host=testing-engine.docker.internal:host-gateway"
+  privileged: false
+  valid_volumes: []

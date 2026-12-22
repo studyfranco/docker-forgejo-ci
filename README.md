@@ -65,3 +65,25 @@ socket directory at the same path on the daemon and runner and adjust
 daemon does not provide isolation. For existing TCP DinD see the
 [Forgejo Docker access guide](https://forgejo.org/docs/latest/admin/actions/docker-access/).
 Do not pass the testing socket to the global, Rust, Web or E2E runners.
+
+### Existing TCP DinD
+
+Use [the TCP fragment](examples/runner-testing-tcp.yml) instead of the Unix
+example when the runner already uses a dedicated TCP Docker-in-Docker service.
+No new daemon is needed. Confirm the daemon belongs to a trusted testing runner
+only. A global runner must not pass Docker access to unrelated workflows.
+
+1. Preserve the runner's working TCP endpoint in `container.docker_host`.
+   The service name in the example is illustrative. If the running runner obtains
+   that address from its own DOCKER_HOST, use that existing address.
+2. Merge `runner.envs.DOCKER_HOST` and append the `--add-host` flag to the
+   existing `container.options`. Nested jobs use the inner Docker host gateway.
+   Use the daemon's internal listening port. The outer Compose service name
+   need not resolve inside a nested job.
+3. Restart only the dedicated runner and dispatch **Check docker runner** on
+   common. Require both a server version and a successful scratch image build.
+
+The example assumes an existing plaintext service on a private, isolated network
+with no untrusted peers. Anyone reaching it controls DinD. Do not expose port
+2375 to the host or LAN. If TLS is enabled, preserve TLS verification, matching
+server names and client certificates. Do not switch a TLS service to plaintext.
