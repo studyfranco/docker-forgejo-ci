@@ -2,23 +2,20 @@
 ARG COMMON_IMAGE=ghcr.io/studyfranco/docker-forgejo-ci:common
 FROM ${COMMON_IMAGE}
 USER root
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers PATH="/opt/web/bin:${PATH}"
-# Let Debian resolve the matching codec libraries for FFmpeg.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg python3-venv fonts-liberation fonts-noto-color-emoji \
-        libgtk-3-0t64 libasound2t64 libcups2t64 libdbus-glib-1-2 libnss3 \
-        libegl1 libgl1 libgbm1 libx11-xcb1 libxss1 libxtst6 \
+    && apt-get install -y --no-install-recommends chromium ffmpeg python3-pip fonts-liberation fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
-RUN python3 -m venv --system-site-packages /opt/web \
-    && /opt/web/bin/pip install --no-cache-dir playwright==1.66.1
-RUN playwright install chromium firefox && chmod -R a+rX /opt/browsers
+# Python Playwright is absent from testing/main. Its Firefox requires upstream patches.
+RUN python3 -m pip install --no-cache-dir --break-system-packages --ignore-installed playwright \
+    && python3 -m playwright install firefox && chmod -R a+rX /opt/browsers
 USER ci
 RUN --network=none ffmpeg -version
 RUN --network=none python3 - <<'PY'
 from playwright.sync_api import sync_playwright, expect
 with sync_playwright() as pw:
     for engine in (pw.chromium, pw.firefox):
-        browser = engine.launch()
+        browser = engine.launch(executable_path="/usr/bin/chromium" if engine == pw.chromium else None)
         for width in (390, 1440):
             page = browser.new_page(viewport={"width": width, "height": 844}, has_touch=width == 390)
             page.set_content('<button onclick="this.textContent=42">Test</button>')
