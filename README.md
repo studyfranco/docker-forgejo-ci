@@ -9,7 +9,12 @@ on that branch. The default branch hosts the workflows and runner examples.
 | common | debian:testing-slim | Git, Node.js, Python, non-root CI user |
 | rust | common | Rust compiler, Cargo, Clippy, rustfmt |
 | web | common | Playwright, Chromium, Firefox, FFmpeg |
-| e2e | web | Rust from the rust image, audit and integration tools |
+| e2e | web | Debian Rust, audit and integration tools |
+
+Install tools from Debian with mandatory dependencies only. Node.js follows the
+suite (currently 20 on stable and 24 on testing). E2E inherits Web and installs
+the Rust packages independently. Exceptions are Python Playwright and its matching
+browsers, check-jsonschema and the checksum-verified amd64 Hadolint binary.
 
 GitHub Actions publishes signed images under `ghcr.io/studyfranco/docker-forgejo-ci`.
 Docker builds the three bases. Docker second publishes Rust and Web in parallel,
