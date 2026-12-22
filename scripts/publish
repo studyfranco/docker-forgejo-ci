@@ -2,12 +2,12 @@
 set -euo pipefail
 [[ "${GITHUB_EVENT_NAME:-}" == push || "${GITHUB_EVENT_NAME:-}" == schedule || "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]]
 channel=${1:?channel}
-[[ "$channel" == stable || "$channel" == testing || "$channel" == rust || "$channel" == web || "$channel" == e2e ]]
-if [[ "${GITHUB_REF:-}" == refs/heads/main ]]; then
-  [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
-else
-  [[ "${GITHUB_REF:-}" == "refs/heads/$channel" ]]
-fi
+case "$channel" in stable|testing|common|rust|web|e2e) ;; *) exit 64 ;; esac
+case "${GITHUB_REF:-}:$channel" in
+  refs/heads/main:*) [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ;;
+  refs/heads/common:rust|refs/heads/common:web|refs/heads/common:e2e|refs/heads/web:e2e|refs/heads/rust:e2e) ;;
+  *) [[ "${GITHUB_REF:-}" == "refs/heads/$channel" ]] ;;
+esac
 [[ $(cat .image) == "$channel" ]]
 image="ghcr.io/${GITHUB_REPOSITORY,,}"
 candidate="$image:$channel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -43,3 +43,4 @@ cosign sign --yes "$image@$digest"
 promoted=$(push_digest "$image:$channel")
 [[ "$promoted" == "$digest" ]]
 printf 'Published %s:%s at %s\n' "$image" "$channel" "$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then printf 'image=%s@%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"; fi

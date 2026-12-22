@@ -3,3 +3,4 @@
 !scripts/
 !scripts/ci-doctor
 !scripts/web-check.py
+!scripts/install-debian
