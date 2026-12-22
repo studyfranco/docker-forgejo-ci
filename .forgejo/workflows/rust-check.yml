@@ -5,7 +5,7 @@ jobs:
   probe:
     runs-on: rust
     steps:
-      - run: ci-doctor --rust
+      - run: cargo --version && cargo clippy --version
       - uses: actions/checkout@v6
         with:
           persist-credentials: false

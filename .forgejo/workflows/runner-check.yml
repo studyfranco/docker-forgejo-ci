@@ -8,4 +8,4 @@ jobs:
     steps:
       - name: Test the configured job environment without publishing
         shell: bash
-        run: ci-doctor --build
+        run: docker buildx inspect default

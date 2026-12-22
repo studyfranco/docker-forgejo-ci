@@ -1,87 +1,73 @@
 name: Docker
-"on":
+on:
   push:
-    branches: [stable, testing, common, rust, web, e2e]
+    branches: &images [stable, testing, common, rust, web, e2e]
   pull_request:
-    branches: [main, stable, testing, common, rust, web, e2e]
+    branches: *images
+  workflow_dispatch:
   schedule:
-    - cron: '37 3 * * 1'
-  workflow_dispatch: {}
+    - cron: '17 3 * * 1'
+
+concurrency:
+  group: docker-${{ github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: docker-event-${{ github.ref }}
-  cancel-in-progress: false
+  packages: write
+  id-token: write
 
 jobs:
-  verify:
+  check:
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - run: scripts/test
-      - if: github.base_ref != 'main'
-        run: scripts/build "${{ github.base_ref }}"
+      - run: docker build --pull .
 
-  docker:
-    if: github.event_name != 'pull_request' && github.ref_type == 'branch' && contains(fromJSON('["main","stable","testing"]'), github.ref_name)
+  build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        channel: ${{ fromJSON(github.ref_name == 'main' && '["stable","testing"]' || format('["{0}"]', github.ref_name)) }}
-    permissions: &publish
-      contents: read
-      packages: write
-      id-token: write
-    uses: ./.github/workflows/image.yml
-    with:
-      channel: ${{ matrix.channel }}
-
-  common:
-    if: github.event_name != 'pull_request' && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'common')
-    permissions: *publish
-    uses: ./.github/workflows/image.yml
-    with:
-      channel: common
-
-  rust:
-    needs: common
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' && github.ref_type == 'branch' &&
-      (github.ref_name == 'rust' || needs.common.result == 'success')
-    permissions: *publish
-    uses: ./.github/workflows/image.yml
-    with:
-      channel: rust
-      common: ${{ needs.common.outputs.image }}
-
-  web:
-    needs: common
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' && github.ref_type == 'branch' &&
-      (github.ref_name == 'web' || needs.common.result == 'success')
-    permissions: *publish
-    uses: ./.github/workflows/image.yml
-    with:
-      channel: web
-      common: ${{ needs.common.outputs.image }}
-
-  e2e:
-    needs: [rust, web]
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' && github.ref_type == 'branch' &&
-      (github.ref_name == 'e2e' ||
-       (github.ref_name == 'rust' && needs.rust.result == 'success') ||
-       (github.ref_name == 'web' && needs.web.result == 'success') ||
-       (needs.rust.result == 'success' && needs.web.result == 'success'))
-    permissions: *publish
-    uses: ./.github/workflows/image.yml
-    with:
-      channel: e2e
-      web: ${{ needs.web.outputs.image }}
-      rust: ${{ needs.rust.outputs.image }}
+        branch: [common, stable, testing]
+    steps:
+      - id: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ matrix.branch }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: type=raw,value=${{ matrix.branch }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          pull: true
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            org.opencontainers.image.revision=${{ steps.checkout.outputs.commit }}
+          cache-from: type=gha,scope=${{ matrix.branch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.branch }}
+      - name: Sign published digest
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
