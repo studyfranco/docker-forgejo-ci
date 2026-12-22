@@ -2,8 +2,11 @@
 ARG COMMON_IMAGE=ghcr.io/studyfranco/docker-forgejo-ci:common
 FROM ${COMMON_IMAGE}
 USER root
-RUN apt-get update \
+ARG DEBIAN_FRONTEND=noninteractive
+RUN set -eu \
+    && apt-get update \
     && apt-get install -y --no-install-recommends rustc cargo rust-clippy rustfmt gcc libc6-dev \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
 USER ci
 RUN --network=none cargo fmt --version && cargo clippy --version \
