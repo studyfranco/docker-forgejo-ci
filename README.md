@@ -31,7 +31,7 @@ during the build. Run project-specific integration tests in the consuming reposi
 
 ## Docker builds on Forgejo
 
-Use the dedicated `docker` runner label and the `:testing` job image in
+Use the dedicated `testing` runner label and the `:testing` job image in
 `examples/runner-config.yml`. The branch named `testing` provides Docker CLI
 and Buildx. The runner must supply a separate isolated Docker daemon.
 Restrict this runner to trusted workflows. Never give it production Docker access.
