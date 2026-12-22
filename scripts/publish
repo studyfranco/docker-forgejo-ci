@@ -6,11 +6,10 @@ channel=${1:?channel}
 [[ "$channel" == stable || "$channel" == testing || "$channel" == rust || "$channel" == web || "$channel" == e2e ]]
 image="ghcr.io/${GITHUB_REPOSITORY,,}"
 candidate="$image:$channel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-export DOCKER_CONFIG
-DOCKER_CONFIG=$(mktemp -d)
-trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-printf '%s' "${GHCR_TOKEN:?missing GitHub token}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-unset GHCR_TOKEN
+# Login and logout belong to docker/login-action. Refuse inconsistent metadata.
+[[ "${EXPECTED_TAG:?missing metadata tag}" == "$image:$channel" ]]
+logs=$(mktemp -d)
+trap 'rm -rf -- "$logs"' EXIT
 push_digest() {
   local ref=$1 digest
   docker tag "forgejo-ci:$channel" "$ref"
@@ -21,16 +20,16 @@ push_digest() {
       sleep "$delay"
     fi
     echo "Pushing $ref" >&2
-    if docker push "$ref" 2>&1 | tee "$DOCKER_CONFIG/push.log" >&2; then
+    if docker push "$ref" 2>&1 | tee "$logs/push.log" >&2; then
       break
     fi
     if [[ "$ref" != "$candidate" || "$delay" == 45 ]] ||
-       ! grep -Eiq 'denied|timed out|timeout|too many requests|temporarily unavailable|unexpected status.*5[0-9]{2}' "$DOCKER_CONFIG/push.log"; then
+       ! grep -Eiq 'denied|timed out|timeout|too many requests|temporarily unavailable|unexpected status.*5[0-9]{2}' "$logs/push.log"; then
       echo "Push failed for $ref. Check package access for this repository and registry availability." >&2
       return 1
     fi
   done
-  digest=$(awk '/digest: sha256:/ {print $3}' "$DOCKER_CONFIG/push.log")
+  digest=$(awk '/digest: sha256:/ {print $3}' "$logs/push.log")
   [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || return 1
   printf '%s' "$digest"
 }

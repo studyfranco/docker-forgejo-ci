@@ -52,7 +52,8 @@ scripts/ci-doctor --tools >/dev/null
 if NO_ENGINE=yes scripts/ci-doctor --build >/dev/null 2>&1; then exit 1; fi
 scripts/ci-doctor --build >/dev/null
 [[ $(grep -c '^buildx build ' "$TRACE") == 2 ]]
-export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main GHCR_TOKEN=fake
+export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main EXPECTED_TAG=ghcr.io/example/ci:stable
+if EXPECTED_TAG=ghcr.io/example/ci:testing scripts/publish stable; then exit 1; fi
 if FAIL_SIGN=yes scripts/publish stable >/dev/null 2>&1; then exit 1; fi
 if grep -qx 'push ghcr.io/example/ci:stable' "$TRACE"; then exit 1; fi
 ln -s /bin/true "$tmp/sleep"
@@ -73,7 +74,7 @@ if DOCKER_HOST=unix:///invalid scripts/ci-doctor --web >/dev/null 2>&1; then exi
 scripts/build e2e
 grep -qx 'run --rm --network none forgejo-ci:e2e ci-doctor --e2e' "$TRACE"
 for channel in stable testing rust web e2e; do
-  scripts/publish "$channel" >/dev/null 2>&1
+  EXPECTED_TAG="ghcr.io/example/ci:$channel" scripts/publish "$channel" >/dev/null 2>&1
   grep -qx "push ghcr.io/example/ci:$channel" "$TRACE"
 done
 if grep -q fake "$TRACE"; then exit 1; fi
