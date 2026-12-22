@@ -1,11 +1,10 @@
-# Merge into a SEPARATE runner for trusted image builds only.
-# Keep the existing global Node runner and its 20/lts labels unchanged.
-# Replace the GHCR owner if your GitHub mirror uses another account.
+# Dedicated testing runner only. See compose-testing.yml.
 runner:
   capacity: 1
   labels:
     - "testing:docker://ghcr.io/studyfranco/docker-forgejo-ci:testing"
 container:
-  # Only for a dedicated, isolated build daemon reached via a Unix socket.
-  # Never point this at a production Docker daemon.
-  docker_host: "automount"
+  # Runner and DinD share this path. Forgejo maps the Unix socket into jobs.
+  docker_host: "unix:///run/testing-docker/docker.sock"
+  privileged: false
+  valid_volumes: []

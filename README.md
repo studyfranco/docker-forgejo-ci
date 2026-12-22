@@ -38,3 +38,30 @@ Restrict this runner to trusted workflows. Never give it production Docker acces
 Run **Check docker runner** on common to test a local scratch build without publishing.
 For rollback change both the runner mapping and any job-level image override to
 `:stable`. GitHub publication of these runner images remains on ubuntu-latest.
+
+### Dedicated testing runner
+
+The optional [Compose example](examples/compose-testing.yml) pairs one runner with
+one Docker-in-Docker daemon on a dedicated build VM. The two containers share
+a named volume for the Unix socket. No host Docker socket or TCP port is exposed.
+Only DinD needs privileged mode. The runner needs group 0 to access the DinD
+socket. Jobs control the full inner daemon, including its cache and sibling
+containers. This is isolation from the normal host socket, not a security
+boundary for untrusted code. Never share this engine with other runners.
+
+From `examples/`, use a separate writable `testing-data/` directory containing
+the registration for this dedicated runner. Never reuse a running runner's
+identity. Register the label `testing` for trusted repositories only. Verify
+the image URL and permissions for UID 1001 before starting.
+
+    docker compose -f compose-testing.yml config --quiet
+    docker compose -f compose-testing.yml up -d
+    docker compose -f compose-testing.yml exec engine docker --host=unix:///run/testing-docker/docker.sock info
+
+Run **Check docker runner** on common. The job must reach the inner daemon
+and build a scratch image. If an isolated Unix daemon already exists, share its
+socket directory at the same path on the daemon and runner and adjust
+`container.docker_host` to match. A socket bound from the host's normal Docker
+daemon does not provide isolation. For existing TCP DinD see the
+[Forgejo Docker access guide](https://forgejo.org/docs/latest/admin/actions/docker-access/).
+Do not pass the testing socket to the global, Rust, Web or E2E runners.
