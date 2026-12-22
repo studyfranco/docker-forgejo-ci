@@ -14,7 +14,13 @@ set -eu
 echo "$*" >> "$TRACE"
 case "$1" in
   login) read -r -d '' value || [[ "$value" == fake ]] ;;
-  push) printf 'tag: digest: sha256:%064d size: 12\n' 0 ;;
+  push)
+    if [[ ${DENIED:-} == always || ( ${DENIED:-} == once && ! -f "$TRACE.once" ) ]]; then
+      touch "$TRACE.once"
+      echo 'error from registry: denied' >&2
+      exit 1
+    fi
+    printf 'tag: digest: sha256:%064d size: 12\n' 0 ;;
   version) [[ "${NO_ENGINE:-}" != yes ]] ;;
   buildx)
     if [[ "$2" == build ]]; then
@@ -49,6 +55,13 @@ scripts/ci-doctor --build >/dev/null
 export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main GHCR_TOKEN=fake
 if FAIL_SIGN=yes scripts/publish stable >/dev/null 2>&1; then exit 1; fi
 if grep -qx 'push ghcr.io/example/ci:stable' "$TRACE"; then exit 1; fi
+ln -s /bin/true "$tmp/sleep"
+if TRACE="$tmp/rejected" DENIED=always scripts/publish stable >/dev/null 2>&1; then exit 1; fi
+[[ $(grep -c '^push ' "$tmp/rejected") == 3 ]]
+if grep -q '^sign ' "$tmp/rejected"; then exit 1; fi
+TRACE="$tmp/recovered" DENIED=once scripts/publish stable >/dev/null 2>&1
+[[ $(grep -c '^push .*:stable-' "$tmp/recovered") == 2 ]]
+grep -qx 'push ghcr.io/example/ci:stable' "$tmp/recovered"
 scripts/build rust
 grep -q -- '--target rust --build-arg CHANNEL=trixie' "$TRACE"
 grep -qx 'run --rm --network none forgejo-ci:rust ci-doctor --rust' "$TRACE"
