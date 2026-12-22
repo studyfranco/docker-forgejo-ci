@@ -9,7 +9,7 @@ RUN apt-get update \
         python3-cryptography python3-websockets python3-html5lib python3-tinycss2 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
 # These two tools have no package in Debian testing/main.
-RUN /opt/web/bin/pip install --no-cache-dir check-jsonschema
+RUN python3 -m pip install --no-cache-dir --break-system-packages --ignore-installed check-jsonschema
 RUN curl -fsSL https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64 -o /usr/local/bin/hadolint \
     && echo '56de6d5e5ec427e17b74fa48d51271c7fc0d61244bf5c90e828aab8362d55010  /usr/local/bin/hadolint' | sha256sum -c - \
     && chmod 755 /usr/local/bin/hadolint
