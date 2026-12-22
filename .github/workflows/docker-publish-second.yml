@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         branch: [rust, web]
-    steps: &publish
+    steps:
       - id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -56,11 +56,3 @@ jobs:
           IMAGE: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
-
-  e2e:
-    needs: build
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        branch: [e2e]
-    steps: *publish
