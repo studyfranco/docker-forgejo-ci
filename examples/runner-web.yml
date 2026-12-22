@@ -1,9 +1,0 @@
-# Separate runner process and registration. Never merge with runner-config.yml.
-runner:
-  capacity: 1
-  labels:
-    - "web:docker://ghcr.io/studyfranco/docker-forgejo-ci:web"
-container:
-  docker_host: "-"
-  privileged: false
-  valid_volumes: []

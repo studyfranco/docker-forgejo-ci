@@ -5,8 +5,11 @@ RUN rustup component add clippy rustfmt && cp -a "$(rustc --print sysroot)" /too
 
 FROM ${COMMON_IMAGE}
 USER root
-RUN install-debian gcc libc6-dev
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/* /var/log/apt/*
 COPY --from=compiler /toolchain /opt/rust
 ENV PATH="/opt/rust/bin:${PATH}"
 USER ci
-RUN --network=none ci-doctor --rust
+RUN --network=none cargo fmt --version && cargo clippy --version \
+    && echo "fn main() {}" | rustc - -o /tmp/check && /tmp/check && rm /tmp/check
