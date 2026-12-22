@@ -5,9 +5,11 @@ USER root
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers PATH="/opt/web/bin:${PATH}"
 # Let Debian resolve the matching codec libraries for FFmpeg.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg python3-venv fonts-liberation fonts-noto-color-emoji  libgtk-3-0t64 libasound2t64 libcups2t64 libdbus-glib-1-2 libnss3  libegl1 libgl1 libgbm1 libx11-xcb1 libxss1 libxtst6 \
+    && apt-get install -y --no-install-recommends ffmpeg python3-venv fonts-liberation fonts-noto-color-emoji \
+        libgtk-3-0t64 libasound2t64 libcups2t64 libdbus-glib-1-2 libnss3 \
+        libegl1 libgl1 libgbm1 libx11-xcb1 libxss1 libxtst6 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
-RUN python3 -m venv /opt/web \
+RUN python3 -m venv --system-site-packages /opt/web \
     && /opt/web/bin/pip install --no-cache-dir playwright==1.66.1
 RUN playwright install chromium firefox && chmod -R a+rX /opt/browsers
 USER ci
