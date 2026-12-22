@@ -3,13 +3,17 @@ ARG COMMON_IMAGE=ghcr.io/studyfranco/docker-forgejo-ci:common
 FROM ${COMMON_IMAGE}
 USER root
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
-RUN apt-get update \
+ARG DEBIAN_FRONTEND=noninteractive
+RUN set -eu \
+    && apt-get update \
     && apt-get install -y --no-install-recommends chromium ffmpeg python3-pip fonts-liberation fonts-noto-color-emoji \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
 # Python Playwright is absent from testing/main. Its Firefox requires upstream patches.
 RUN python3 -m pip install --no-cache-dir --break-system-packages --ignore-installed playwright \
     && python3 -m playwright install firefox && chmod -R a+rX /opt/browsers
 USER ci
+RUN --network=none python3 -m pip check
 RUN --network=none ffmpeg -version
 RUN --network=none python3 - <<'PY'
 from playwright.sync_api import sync_playwright, expect
