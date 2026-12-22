@@ -52,29 +52,46 @@ scripts/ci-doctor --tools >/dev/null
 if NO_ENGINE=yes scripts/ci-doctor --build >/dev/null 2>&1; then exit 1; fi
 scripts/ci-doctor --build >/dev/null
 [[ $(grep -c '^buildx build ' "$TRACE") == 2 ]]
-export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main EXPECTED_TAG=ghcr.io/example/ci:stable
-if EXPECTED_TAG=ghcr.io/example/ci:testing scripts/publish stable; then exit 1; fi
-if FAIL_SIGN=yes scripts/publish stable >/dev/null 2>&1; then exit 1; fi
+for mode in --rust --web --e2e; do
+  if DOCKER_HOST=unix:///invalid scripts/ci-doctor "$mode" >/dev/null 2>&1; then exit 1; fi
+done
+if [[ -f .image ]]; then
+  channel=$(cat .image)
+  case "$channel" in
+    testing|web|rust) base=testing ;;
+    stable) base=stable ;;
+    e2e) base=trixie ;;
+    *) exit 1 ;;
+  esac
+  grep -Fxq "FROM debian:$base-slim AS common" Dockerfile
+  scripts/build "$channel"
+  if [[ "$channel" == web ]]; then other=rust; else other=web; fi
+  if scripts/build "$other" >/dev/null 2>&1; then exit 1; fi
+fi
+# Exercise every publication policy without modifying the checkout.
+mkdir "$tmp/fixture"
+cp scripts/publish "$tmp/fixture/"
+cd "$tmp/fixture"
+echo stable > .image
+export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/stable EXPECTED_TAG=ghcr.io/example/ci:stable
+if GITHUB_REF=refs/heads/main ./publish stable; then exit 1; fi
+if GITHUB_REF=refs/heads/web ./publish stable; then exit 1; fi
+if GITHUB_EVENT_NAME=pull_request ./publish stable; then exit 1; fi
+if EXPECTED_TAG=ghcr.io/example/ci:testing ./publish stable; then exit 1; fi
+if FAIL_SIGN=yes ./publish stable >/dev/null 2>&1; then exit 1; fi
 if grep -qx 'push ghcr.io/example/ci:stable' "$TRACE"; then exit 1; fi
 ln -s /bin/true "$tmp/sleep"
-if TRACE="$tmp/rejected" DENIED=always scripts/publish stable >/dev/null 2>&1; then exit 1; fi
+if TRACE="$tmp/rejected" DENIED=always ./publish stable >/dev/null 2>&1; then exit 1; fi
 [[ $(grep -c '^push ' "$tmp/rejected") == 3 ]]
 if grep -q '^sign ' "$tmp/rejected"; then exit 1; fi
-TRACE="$tmp/recovered" DENIED=once scripts/publish stable >/dev/null 2>&1
+TRACE="$tmp/recovered" DENIED=once ./publish stable >/dev/null 2>&1
 [[ $(grep -c '^push .*:stable-' "$tmp/recovered") == 2 ]]
 grep -qx 'push ghcr.io/example/ci:stable' "$tmp/recovered"
-scripts/build rust
-grep -q -- '--target rust --build-arg CHANNEL=trixie' "$TRACE"
-grep -qx 'run --rm --network none forgejo-ci:rust ci-doctor --rust' "$TRACE"
-if DOCKER_HOST=unix:///invalid scripts/ci-doctor --rust >/dev/null 2>&1; then exit 1; fi
-scripts/build web
-grep -q -- '--target web --build-arg CHANNEL=trixie' "$TRACE"
-grep -qx 'run --rm --network none forgejo-ci:web ci-doctor --web' "$TRACE"
-if DOCKER_HOST=unix:///invalid scripts/ci-doctor --web >/dev/null 2>&1; then exit 1; fi
-scripts/build e2e
-grep -qx 'run --rm --network none forgejo-ci:e2e ci-doctor --e2e' "$TRACE"
 for channel in stable testing rust web e2e; do
-  EXPECTED_TAG="ghcr.io/example/ci:$channel" scripts/publish "$channel" >/dev/null 2>&1
+  echo "$channel" > .image
+  export EXPECTED_TAG="ghcr.io/example/ci:$channel"
+  GITHUB_REF="refs/heads/$channel" ./publish "$channel" >/dev/null 2>&1
+  GITHUB_EVENT_NAME=schedule GITHUB_REF=refs/heads/main ./publish "$channel" >/dev/null 2>&1
   grep -qx "push ghcr.io/example/ci:$channel" "$TRACE"
 done
 if grep -q fake "$TRACE"; then exit 1; fi

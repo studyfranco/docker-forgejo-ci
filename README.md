@@ -7,25 +7,31 @@
 
 </div>
 
-A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Actions builds and signs it on hosted VMs. Forgejo Runner pulls it when a job requests the `docker`, `rust` or `web` label. The runner service and Docker daemon remain separate.
+A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Actions builds and signs it on hosted VMs. Forgejo Runner pulls it when a job requests the `docker`, `rust`, `web` or `e2e` label. The runner service and Docker daemon remain separate.
 
 [Images](#images) · [First publication](#first-publication) · [Runner setup](#runner-setup) · [Verification](#verification) · [Troubleshooting](#troubleshooting)
 
 ## Images
 
+Each image has its own branch and standalone Dockerfile. The branch name is the GHCR tag.
+The default branch `main` holds shared workflows, scripts and runner examples.
+Protect all six branches. Merge shared changes from main into each image branch when ready.
+
+[stable](https://github.com/studyfranco/docker-forgejo-ci/blob/stable/Dockerfile) · [testing](https://github.com/studyfranco/docker-forgejo-ci/blob/testing/Dockerfile) · [rust](https://github.com/studyfranco/docker-forgejo-ci/blob/rust/Dockerfile) · [web](https://github.com/studyfranco/docker-forgejo-ci/blob/web/Dockerfile) · [e2e](https://github.com/studyfranco/docker-forgejo-ci/blob/e2e/Dockerfile)
+
 | Job image | Parent | Use |
 | --- | --- | --- |
 | `ghcr.io/studyfranco/docker-forgejo-ci:stable` | `debian:stable-slim` | Default for the pods |
 | `ghcr.io/studyfranco/docker-forgejo-ci:testing` | `debian:testing-slim` | Integration trials |
-| `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `debian:trixie-slim` | Cargo jobs without Docker |
-| `ghcr.io/studyfranco/docker-forgejo-ci:web` | `debian:trixie-slim` | Playwright Python with Chromium and Firefox |
-| `ghcr.io/studyfranco/docker-forgejo-ci:e2e` | `web` | Integrated Rust portal acceptance |
+| `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `debian:testing-slim` | Cargo jobs without Docker |
+| `ghcr.io/studyfranco/docker-forgejo-ci:web` | `debian:testing-slim` | Playwright Python with Chromium and Firefox |
+| `ghcr.io/studyfranco/docker-forgejo-ci:e2e` | `debian:trixie-slim` | Integrated Rust portal acceptance |
 
 The slim Debian parents avoid inheriting administration tools. Shared dependencies include Bash, Git over HTTPS, CA certificates, tar, gzip, Python 3 and the standalone Node 24 runtime for JavaScript actions such as checkout. SSH submodules require migration to HTTPS. No npm, SSH client, wget or sudo. Only the e2e target installs curl. The Docker channels add jq, Docker CLI 29 and Buildx. They omit Compose and the daemon.
 
 ## Integrated portal runner
 
-The `e2e` tag combines the web image with Rust and the validation tools for simply_stream_pod.
+The `e2e` branch builds its own Trixie browser stage with Rust and the validation tools for simply_stream_pod.
 Use [runner-e2e.yml](examples/runner-e2e.yml) and [e2e-check.yml](.forgejo/workflows/e2e-check.yml).
 Use a writable checkout for UID 10001, no Docker socket, no registry credentials.
 The Compose standalone binary validates configuration only. curl exercises test host scripts.
@@ -59,8 +65,8 @@ The image includes stable Rust 1.x, Cargo, rustfmt, Clippy, GCC and libc headers
 
 ## First publication
 
-1. Create an empty Forgejo repository named `docker-forgejo-ci` and push `main`. Configure a push mirror to an empty GitHub repository with the same name. Allow the mirror to update workflow files. Enable GitHub Actions.
-2. On GitHub, inspect **Actions → Docker**. Pushes to main, Monday at 03:37 UTC and manual runs on main build both channels. The workflow derives the GHCR owner and image name from the actual GitHub repository. Adjust example URLs if its path differs.
+1. Create an empty Forgejo repository named `docker-forgejo-ci` and push `main` and the five image branches. Configure a push mirror to an empty GitHub repository with the same name. Allow the mirror to update workflow files. Enable GitHub Actions.
+2. On GitHub, inspect **Actions → Docker**. An image branch push or manual run builds its exact commit. Monday at 03:37 UTC and manual runs on main rebuild all five branch heads. Pushes to main alone do not publish. The workflow derives the GHCR owner and image name from the actual GitHub repository. Adjust example URLs if its path differs.
 3. Docker channels build a scratch image and a child on a disposable hosted VM. Rust runs format, lint and unit tests without a mounted socket. Each channel pushes a unique candidate, signs the digest using Cosign OIDC, then promotes that digest to the channel tag. PRs only build and check tools. They get no package write access and no Docker socket inside the image. Protect main. Signature metadata can become public.
 4. Make the GHCR package public for anonymous pulls, or configure read access to GHCR for the runner before it starts a job. Verify the pull from the runner host. The bootstrap does not require the Forgejo registry token.
 
@@ -68,7 +74,7 @@ The image includes stable Rust 1.x, Cargo, rustfmt, Clippy, GCC and libc headers
 
 Keep the existing global Node runner unchanged. Register a separate runner for the trusted catalogue repository under **Settings → Actions → Runners**. Use an isolated build VM or a disposable build environment with a dedicated Docker daemon, not a production host. Jobs with access to the Docker socket effectively control that daemon and may control its host. Do not run untrusted PRs here. A label alone is not an access boundary.
 
-Merge [the configuration fragment](examples/runner-config.yml) into the new runner's generated configuration. Preserve its registration file and connection settings. Restart the runner daemon and confirm the `docker`, `rust` or `web` label is online. If the runner itself runs in a container, it must already have access to the dedicated daemon's Unix socket at the same path. The automount option only shares a Unix socket. It cannot forward a TCP endpoint into the job. For a remote daemon use a separately secured connection with client authentication and credentials delivered at runtime.
+Merge [the configuration fragment](examples/runner-config.yml) into the new runner's generated configuration. Preserve its registration file and connection settings. Restart the runner daemon and confirm the `docker`, `rust`, `web` or `e2e` label is online. If the runner itself runs in a container, it must already have access to the dedicated daemon's Unix socket at the same path. The automount option only shares a Unix socket. It cannot forward a TCP endpoint into the job. For a remote daemon use a separately secured connection with client authentication and credentials delivered at runtime.
 
 An image update in GHCR does not automatically replace a cached local image. Refresh the tag on the daemon used by the runner before the next job.
 
@@ -101,6 +107,7 @@ The catalogue's publishing jobs use the Forgejo secret `REGISTRY_TOKEN` for thei
 
 ```bash
 scripts/test
+# From main, after git fetch origin. On an image branch, run scripts/build without arguments.
 scripts/build stable
 scripts/build testing
 scripts/build rust

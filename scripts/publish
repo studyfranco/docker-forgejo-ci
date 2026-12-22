@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "${GITHUB_EVENT_NAME:-}" == push || "${GITHUB_EVENT_NAME:-}" == schedule || "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]]
-[[ "${GITHUB_REF:-}" == refs/heads/main ]]
 channel=${1:?channel}
 [[ "$channel" == stable || "$channel" == testing || "$channel" == rust || "$channel" == web || "$channel" == e2e ]]
+if [[ "${GITHUB_REF:-}" == refs/heads/main ]]; then
+  [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+else
+  [[ "${GITHUB_REF:-}" == "refs/heads/$channel" ]]
+fi
+[[ $(cat .image) == "$channel" ]]
 image="ghcr.io/${GITHUB_REPOSITORY,,}"
 candidate="$image:$channel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 # Login and logout belong to docker/login-action. Refuse inconsistent metadata.

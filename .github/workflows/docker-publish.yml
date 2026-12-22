@@ -1,9 +1,9 @@
 name: Docker
 "on":
   push:
-    branches: [main]
+    branches: [stable, testing, rust, web, e2e]
   pull_request:
-    branches: [main]
+    branches: [main, stable, testing, rust, web, e2e]
   schedule:
     - cron: '37 3 * * 1'
   workflow_dispatch: {}
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: docker-${{ github.ref }}
+  group: docker-event-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -24,18 +24,18 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        channel: [stable, testing, rust, web, e2e]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
       - run: scripts/test
-      - run: scripts/build "${{ matrix.channel }}"
+      - if: github.base_ref != 'main'
+        run: scripts/build "${{ github.base_ref }}"
   build:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name != 'pull_request' && github.ref_type == 'branch' &&
+      (contains(fromJSON('["stable","testing","rust","web","e2e"]'), github.ref_name) ||
+      (github.ref_name == 'main' && github.event_name != 'push'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -46,17 +46,20 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        include:
-          - {channel: stable, target: docker, base: stable, check: --tools}
-          - {channel: testing, target: docker, base: testing, check: --tools}
-          - {channel: rust, target: rust, base: trixie, check: --rust}
-          - {channel: web, target: web, base: trixie, check: --web}
-          - {channel: e2e, target: e2e, base: trixie, check: --e2e}
+        channel: ${{ fromJSON(github.ref_name == 'main' && '["stable","testing","rust","web","e2e"]' || format('["{0}"]', github.ref_name)) }}
+    concurrency:
+      group: publish-${{ matrix.channel }}
+      cancel-in-progress: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+          ref: ${{ github.ref_name == 'main' && matrix.channel || github.sha }}
+      - name: Verify branch identity and revision
+        run: |
+          test "$(cat .image)" = "${{ matrix.channel }}"
+          echo "IMAGE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Check publication safeguards
         run: scripts/test
       - name: Install cosign
@@ -76,13 +79,12 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: type=raw,value=${{ matrix.channel }}
           flavor: latest=false
+          labels: org.opencontainers.image.revision=${{ env.IMAGE_REVISION }}
       - name: Build and load Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
-          target: ${{ matrix.target }}
-          build-args: CHANNEL=${{ matrix.base }}
           pull: true
           load: true
           tags: |
@@ -92,9 +94,9 @@ jobs:
           cache-from: type=gha,scope=forgejo-ci-${{ matrix.channel }}
           cache-to: type=gha,scope=forgejo-ci-${{ matrix.channel }},mode=max
       - name: Run offline acceptance
-        run: docker run --rm --network none "forgejo-ci:${{ matrix.channel }}" ci-doctor "${{ matrix.check }}"
+        run: scripts/check-image "${{ matrix.channel }}"
       - name: Verify parent and child builds on the disposable VM
-        if: matrix.target == 'docker'
+        if: matrix.channel == 'stable' || matrix.channel == 'testing'
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "forgejo-ci:${{ matrix.channel }}" ci-doctor --build
       - name: Push candidate, sign digest and promote tested image
         env:

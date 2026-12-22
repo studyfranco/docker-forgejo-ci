@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-channel=${1:-stable}
-case "$channel" in
-  stable|testing) target=docker; base=$channel; check=--tools ;;
-  e2e) target=e2e; base=trixie; check=--e2e ;;
-  web) target=web; base=trixie; check=--web ;;
-  rust) target=rust; base=trixie; check=--rust ;;
-  *) echo 'Expected stable, testing, rust, web or e2e' >&2; exit 64 ;;
-esac
+channel=${1:-$(cat .image 2>/dev/null || echo stable)}
+case "$channel" in stable|testing|rust|web|e2e) ;; *) echo 'Unknown image' >&2; exit 64;; esac
+context=.
+revision=$(git rev-parse HEAD)
+if [[ ! -f .image ]]; then
+  # The coordination branch contains no build context.
+  ref=refs/heads/$channel
+  if ! git show-ref --verify --quiet "$ref"; then ref=refs/remotes/origin/$channel; fi
+  revision=$(git rev-parse --verify "$ref^{commit}")
+  context=$(mktemp -d)
+  trap 'rm -rf -- "$context"' EXIT
+  git archive "$revision" | tar -x -C "$context"
+fi
+[[ $(cat "$context/.image") == "$channel" ]] || { echo "Wrong branch for $channel" >&2; exit 1; }
 docker buildx build --pull --load --platform linux/amd64 \
-  --target "$target" --build-arg "CHANNEL=$base" \
-  --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+  --label "org.opencontainers.image.revision=$revision" \
   --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY:-studyfranco/docker-forgejo-ci}" \
-  -t "forgejo-ci:$channel" .
-docker run --rm --network none "forgejo-ci:$channel" ci-doctor "$check"
+  -t "forgejo-ci:$channel" "$context"
+scripts/check-image "$channel"
