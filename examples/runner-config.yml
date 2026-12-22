@@ -1,0 +1,11 @@
+# Merge into a SEPARATE runner for trusted image builds only.
+# Keep the existing global Node runner and its 20/lts labels unchanged.
+# Replace the GHCR owner if your GitHub mirror uses another account.
+runner:
+  capacity: 1
+  labels:
+    - "docker:docker://ghcr.io/studyfranco/docker-forgejo-ci:stable"
+container:
+  # Only for a dedicated, isolated build daemon reached via a Unix socket.
+  # Never point this at a production Docker daemon.
+  docker_host: "automount"
