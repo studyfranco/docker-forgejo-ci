@@ -7,7 +7,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 export TRACE="$tmp/events" GITHUB_REPOSITORY=Example/CI GITHUB_ACTOR=test
 export GITHUB_RUN_ID=17 GITHUB_RUN_ATTEMPT=2 GITHUB_STEP_SUMMARY="$tmp/summary"
-unset GHCR_TOKEN
+unset GHCR_TOKEN GITHUB_OUTPUT
 cat > "$tmp/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
@@ -58,12 +58,11 @@ done
 if [[ -f .image ]]; then
   channel=$(cat .image)
   case "$channel" in
-    testing|web|rust) base=testing ;;
-    stable) base=stable ;;
-    e2e) base=trixie ;;
+    stable|testing|common) grep -Fq 'FROM debian:' Dockerfile ;;
+    web|rust) grep -Fqx 'FROM ${COMMON_IMAGE}' Dockerfile ;;
+    e2e) grep -Fqx 'FROM ${WEB_IMAGE}' Dockerfile; grep -Fq 'COPY --from=rust' Dockerfile ;;
     *) exit 1 ;;
   esac
-  grep -Fxq "FROM debian:$base-slim AS common" Dockerfile
   scripts/build "$channel"
   if [[ "$channel" == web ]]; then other=rust; else other=web; fi
   if scripts/build "$other" >/dev/null 2>&1; then exit 1; fi
@@ -87,12 +86,16 @@ if grep -q '^sign ' "$tmp/rejected"; then exit 1; fi
 TRACE="$tmp/recovered" DENIED=once ./publish stable >/dev/null 2>&1
 [[ $(grep -c '^push .*:stable-' "$tmp/recovered") == 2 ]]
 grep -qx 'push ghcr.io/example/ci:stable' "$tmp/recovered"
-for channel in stable testing rust web e2e; do
+for channel in stable testing common rust web e2e; do
   echo "$channel" > .image
   export EXPECTED_TAG="ghcr.io/example/ci:$channel"
   GITHUB_REF="refs/heads/$channel" ./publish "$channel" >/dev/null 2>&1
   GITHUB_EVENT_NAME=schedule GITHUB_REF=refs/heads/main ./publish "$channel" >/dev/null 2>&1
   grep -qx "push ghcr.io/example/ci:$channel" "$TRACE"
 done
+for trigger in common rust web; do
+  GITHUB_REF="refs/heads/$trigger" ./publish e2e >/dev/null 2>&1
+done
+if GITHUB_REF=refs/heads/testing ./publish e2e; then exit 1; fi
 if grep -q fake "$TRACE"; then exit 1; fi
 echo 'Offline checks passed'

@@ -15,23 +15,35 @@ A Debian job image for trusted Forgejo Actions builds on Linux amd64. GitHub Act
 
 Each image has its own branch and standalone Dockerfile. The branch name is the GHCR tag.
 The default branch `main` holds shared workflows, scripts and runner examples.
-Protect all six branches. Merge shared changes from main into each image branch when ready.
+Protect all seven branches. Merge shared changes from main into each image branch when ready.
 
-[stable](https://github.com/studyfranco/docker-forgejo-ci/blob/stable/Dockerfile) · [testing](https://github.com/studyfranco/docker-forgejo-ci/blob/testing/Dockerfile) · [rust](https://github.com/studyfranco/docker-forgejo-ci/blob/rust/Dockerfile) · [web](https://github.com/studyfranco/docker-forgejo-ci/blob/web/Dockerfile) · [e2e](https://github.com/studyfranco/docker-forgejo-ci/blob/e2e/Dockerfile)
+[common](https://github.com/studyfranco/docker-forgejo-ci/blob/common/Dockerfile) · [stable](https://github.com/studyfranco/docker-forgejo-ci/blob/stable/Dockerfile) · [testing](https://github.com/studyfranco/docker-forgejo-ci/blob/testing/Dockerfile) · [rust](https://github.com/studyfranco/docker-forgejo-ci/blob/rust/Dockerfile) · [web](https://github.com/studyfranco/docker-forgejo-ci/blob/web/Dockerfile) · [e2e](https://github.com/studyfranco/docker-forgejo-ci/blob/e2e/Dockerfile)
 
 | Job image | Parent | Use |
 | --- | --- | --- |
 | `ghcr.io/studyfranco/docker-forgejo-ci:stable` | `debian:stable-slim` | Default for the pods |
 | `ghcr.io/studyfranco/docker-forgejo-ci:testing` | `debian:testing-slim` | Integration trials |
-| `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `debian:testing-slim` | Cargo jobs without Docker |
-| `ghcr.io/studyfranco/docker-forgejo-ci:web` | `debian:testing-slim` | Playwright Python with Chromium and Firefox |
-| `ghcr.io/studyfranco/docker-forgejo-ci:e2e` | `debian:trixie-slim` | Integrated Rust portal acceptance |
+| `ghcr.io/studyfranco/docker-forgejo-ci:common` | `debian:testing-slim` | Shared job tools without Docker |
+| `ghcr.io/studyfranco/docker-forgejo-ci:rust` | `common` | Cargo jobs without Docker |
+| `ghcr.io/studyfranco/docker-forgejo-ci:web` | `common` | Playwright Python with Chromium and Firefox |
+| `ghcr.io/studyfranco/docker-forgejo-ci:e2e` | `web` | Integrated Rust portal acceptance |
 
 The slim Debian parents avoid inheriting administration tools. Shared dependencies include Bash, Git over HTTPS, CA certificates, tar, gzip, Python 3 and the standalone Node 24 runtime for JavaScript actions such as checkout. SSH submodules require migration to HTTPS. No npm, SSH client, wget or sudo. Only the e2e target installs curl. The Docker channels add jq, Docker CLI 29 and Buildx. They omit Compose and the daemon.
 
+## Release order
+
+1. Publish common, then build rust and web in parallel from the signed common digest.
+2. Build e2e from the successful web digest and import /opt/rust from the rust digest.
+
+A common push rebuilds this chain. A rust or web push rebuilds that branch then e2e,
+using the published sibling for unchanged inputs. A direct e2e build uses the two published
+parent tags. A failure prevents downstream promotion. The stable and testing Docker clients
+stay independent. Scripted installs retain required dependencies and omit recommendations
+and suggestions. The browser check runs both engines offline.
+
 ## Integrated portal runner
 
-The `e2e` branch builds its own Trixie browser stage with Rust and the validation tools for simply_stream_pod.
+The `e2e` branch builds on the published Web image and copies the Rust toolchain from the Rust image and the validation tools for simply_stream_pod.
 Use [runner-e2e.yml](examples/runner-e2e.yml) and [e2e-check.yml](.forgejo/workflows/e2e-check.yml).
 Use a writable checkout for UID 10001, no Docker socket, no registry credentials.
 The Compose standalone binary validates configuration only. curl exercises test host scripts.
@@ -65,8 +77,8 @@ The image includes stable Rust 1.x, Cargo, rustfmt, Clippy, GCC and libc headers
 
 ## First publication
 
-1. Create an empty Forgejo repository named `docker-forgejo-ci` and push `main` and the five image branches. Configure a push mirror to an empty GitHub repository with the same name. Allow the mirror to update workflow files. Enable GitHub Actions.
-2. On GitHub, inspect **Actions → Docker**. An image branch push or manual run builds its exact commit. Monday at 03:37 UTC and manual runs on main rebuild all five branch heads. Pushes to main alone do not publish. The workflow derives the GHCR owner and image name from the actual GitHub repository. Adjust example URLs if its path differs.
+1. Create an empty Forgejo repository named `docker-forgejo-ci` and push `main` and the six image branches. Configure a push mirror to an empty GitHub repository with the same name. Allow the mirror to update workflow files. Enable GitHub Actions.
+2. On GitHub, inspect **Actions → Docker**. An image branch push or manual run builds its exact commit. Monday at 03:37 UTC and manual runs on main rebuild all six branch heads. Pushes to main alone do not publish. The workflow derives the GHCR owner and image name from the actual GitHub repository. Adjust example URLs if its path differs.
 3. Docker channels build a scratch image and a child on a disposable hosted VM. Rust runs format, lint and unit tests without a mounted socket. Each channel pushes a unique candidate, signs the digest using Cosign OIDC, then promotes that digest to the channel tag. PRs only build and check tools. They get no package write access and no Docker socket inside the image. Protect main. Signature metadata can become public.
 4. Make the GHCR package public for anonymous pulls, or configure read access to GHCR for the runner before it starts a job. Verify the pull from the runner host. The bootstrap does not require the Forgejo registry token.
 
@@ -108,6 +120,7 @@ The catalogue's publishing jobs use the Forgejo secret `REGISTRY_TOKEN` for thei
 ```bash
 scripts/test
 # From main, after git fetch origin. On an image branch, run scripts/build without arguments.
+scripts/build common
 scripts/build stable
 scripts/build testing
 scripts/build rust
