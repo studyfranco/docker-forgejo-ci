@@ -57,20 +57,29 @@ jobs:
         if: matrix.branch == 'podman'
         run: |
           set -eu
+          diag="$RUNNER_TEMP/podman-diag.log"
           report_failure() {
-            docker compose logs --tail 50 podman 2>&1 | tee -a "$RUNNER_TEMP/engine.log" || true
-            docker compose run --rm --no-deps --entrypoint sh podman -c '
-              id
-              ls -la /usr/bin/newuidmap /usr/bin/newgidmap /home/podman /run/engine /run/api 2>&1 || true
-              cat /etc/passwd /etc/group /etc/subuid /etc/subgid 2>&1 || true
-              podman --log-level=debug info 2>&1 | tail -n 40 || true
-            ' 2>&1 | tee -a "$RUNNER_TEMP/engine.log" || true
-            grep -Ei 'error|failed|denied|cannot|invalid|unable|not found' "$RUNNER_TEMP/engine.log" | tail -8 | while IFS= read -r line; do
-              echo "::error title=Podman::${line:0:500}"
+            {
+              docker compose logs --tail 50 podman 2>&1 || true
+              docker compose run --rm --no-deps --entrypoint sh podman -c '
+                id
+                grep -E "^(Uid|Gid|NoNewPrivs|CapInh|CapPrm|CapEff|CapBnd|CapAmb):" /proc/self/status 2>&1 || true
+                ls -la /usr/bin/newuidmap /usr/bin/newgidmap /home/podman /run/engine /run/api 2>&1 || true
+                cat /etc/subuid /etc/subgid 2>&1 || true
+                podman --log-level=debug info 2>&1 | tail -n 40 || true
+              ' 2>&1 || true
+            } > "$diag"
+            cat "$diag"
+            grep -Ei 'error|failed|denied|cannot|invalid|unable|not found' "$diag" | tail -8 | while IFS= read -r line; do
+              safe="${line:0:500}"
+              safe="${safe//$'\r'/}"
+              safe="${safe//%/%25}"
+              safe="${safe//::/: :}"
+              echo "::error title=Podman::$safe"
             done
+            docker compose down >/dev/null 2>&1 || true
           }
           trap report_failure ERR
-          exec 2> >(tee "$RUNNER_TEMP/engine.log" >&2)
           export PODMAN_ROOT="$RUNNER_TEMP"
           for ids in 2002:2002 3000:3100; do
             export PUID="${ids%:*}" PGID="${ids#*:}"

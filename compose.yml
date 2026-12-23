@@ -3,12 +3,7 @@ services:
     image: ghcr.io/studyfranco/docker-forgejo-ci:podman
     restart: unless-stopped
     user: "${PUID:-2002}:${PGID:-2002}"
-    devices:
-      - /dev/fuse
-      - /dev/net/tun
-    security_opt:
-      - seccomp=unconfined
-      - apparmor=unconfined
+    privileged: true
     configs:
       - source: podman-passwd
         target: /etc/passwd
