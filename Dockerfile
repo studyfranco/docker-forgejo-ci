@@ -13,7 +13,7 @@ RUN set -eux \
     && printf '[engine]\ncgroup_manager="cgroupfs"\nevents_logger="file"\n[containers]\ncgroups="disabled"\n' > /etc/containers/containers.conf \
     && printf '[storage]\ndriver="overlay"\n[storage.options.overlay]\nmount_program="/usr/bin/fuse-overlayfs"\n' > /etc/containers/storage.conf
 
+RUN --network=none podman --version && command -v pasta newuidmap newgidmap fuse-overlayfs
 ENV HOME=/home/podman USER=podman XDG_RUNTIME_DIR=/run/engine
 USER nobody
-RUN --network=none podman --version && command -v pasta newuidmap newgidmap fuse-overlayfs
 CMD ["podman", "system", "service", "--time=0", "unix:///run/api/podman.sock"]

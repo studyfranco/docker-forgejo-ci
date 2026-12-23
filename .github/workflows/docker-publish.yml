@@ -44,6 +44,7 @@ jobs:
         run: |
           set -eu
           docker build --pull -t ghcr.io/studyfranco/docker-forgejo-ci:podman .
+          trap 'docker compose logs --tail 80 podman || true' ERR
           export PODMAN_ROOT="$RUNNER_TEMP"
           for ids in 2002:2002 3000:3100; do
             export PUID="${ids%:*}" PGID="${ids#*:}"
