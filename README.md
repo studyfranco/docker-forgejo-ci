@@ -43,14 +43,16 @@ and `aardvark-dns`, configured with `cgroupfs`, `cgroups="disabled"` and subordi
 IDs `100000-165535`.
 
 Runtime UID/GID (`PUID`/`PGID`, default `2002:2002`) are injected by Compose via
-read-only `/etc/passwd` and `/etc/group` configs, alongside `/dev/fuse`, `/dev/net/tun`,
-`seccomp=unconfined`, `apparmor=unconfined`, and a `tmpfs` `/run/engine`. See
-`compose.yml` and `README.md` on the `podman` branch for deployment steps.
+read-only `/etc/passwd` and `/etc/group` configs with a `tmpfs` `/run/engine`. The
+outer Docker service runs `privileged: true` so nested rootless user namespaces
+(`newuidmap`/`newgidmap` setuid) and `fuse-overlayfs` work on Linux hosts/CI, while
+the Podman daemon itself runs as non-root `PUID:PGID`. See `compose.yml` and
+`README.md` on the `podman` branch for deployment steps.
 
-The runner should mount only the `api` directory read-only under `/run/engine` and
-use `DOCKER_HOST=unix:///run/engine/podman.sock` (with `container.docker_host` set to
-`"-"` for jobs). Treat socket access as full control of the nested engine and reserve
-this variant for trusted machines.
+The runner should mount only the `api` directory (`0700`, owned by `PUID:PGID`)
+read-only under `/run/engine` and use `DOCKER_HOST=unix:///run/engine/podman.sock`
+(with `container.docker_host` set to `"-"` for jobs). Treat socket access as full
+control of the nested engine and never share this service with untrusted jobs.
 
 ## Docker builds on Forgejo
 
