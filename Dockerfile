@@ -1,15 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM debian:testing-slim
+ARG COMMON_IMAGE=ghcr.io/studyfranco/docker-forgejo-ci:common
+FROM ${COMMON_IMAGE}
+USER root
 ARG DEBIAN_FRONTEND=noninteractive
 RUN set -eu \
     && apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates git python3 tar gzip nodejs \
+    && apt-get install -y --no-install-recommends python3 python3-venv \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /var/log/apt/* \
-    && useradd --create-home --uid 10001 ci
-RUN for tool in ssh sshd scp sudo npm npx curl wget docker dockerd; do \
-      if command -v "$tool"; then exit 1; fi; done
-ENV HOME=/home/ci
+    && rm -rf /var/lib/apt/lists/* /var/log/apt/*
 USER ci
-RUN --network=none git --version && node --version && python3 --version && test "$(id -u)" != 0
-CMD ["/bin/bash"]
+ENV VIRTUAL_ENV=/home/ci/venv
+RUN --network=none python3 -m venv --system-site-packages "$VIRTUAL_ENV"
+ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+RUN --network=none test "$(id -u)" != 0 && python3 -m pip check \
+    && python3 -c "import os,sys; assert sys.prefix == os.environ['VIRTUAL_ENV']"
