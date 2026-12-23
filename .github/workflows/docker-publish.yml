@@ -40,11 +40,19 @@ jobs:
         with:
           ref: ${{ matrix.branch }}
           persist-credentials: false
+      - name: Build Podman test image
+        run: docker build --pull -t ghcr.io/studyfranco/docker-forgejo-ci:podman .
       - name: Check rootless engine and nested container
         run: |
           set -eu
-          docker build --pull -t ghcr.io/studyfranco/docker-forgejo-ci:podman .
-          trap 'docker compose logs --tail 80 podman || true' ERR
+          report_failure() {
+            docker compose logs --tail 30 podman 2>&1 | tee -a "$RUNNER_TEMP/engine.log"
+            grep -Ei 'error|failed|denied|cannot|invalid|unable|not found' "$RUNNER_TEMP/engine.log" | tail -6 | while IFS= read -r line; do
+              echo "::error title=Podman::${line:0:500}"
+            done
+          }
+          trap report_failure ERR
+          exec 2> >(tee "$RUNNER_TEMP/engine.log" >&2)
           export PODMAN_ROOT="$RUNNER_TEMP"
           for ids in 2002:2002 3000:3100; do
             export PUID="${ids%:*}" PGID="${ids#*:}"
