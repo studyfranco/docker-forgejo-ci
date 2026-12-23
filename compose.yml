@@ -3,6 +3,7 @@ services:
     image: ghcr.io/studyfranco/docker-forgejo-ci:podman
     restart: unless-stopped
     user: "${PUID:-2002}:${PGID:-2002}"
+    init: true
     privileged: true
     configs:
       - source: podman-passwd
