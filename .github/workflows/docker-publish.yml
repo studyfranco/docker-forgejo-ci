@@ -1,7 +1,7 @@
 name: Docker
 on:
   push:
-    branches: &images [stable, testing, common, rust, python, web, e2e]
+    branches: &images [stable, testing, podman, common, rust, python, web, e2e]
   pull_request:
     branches: *images
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [common, stable, testing]
+        branch: [common, stable, testing, podman]
     steps: &publish
       - id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -50,6 +50,37 @@ jobs:
           second=$(python3 ci-test-image python python3-numpy)
           test "$image" = "$second"
           python3 ci-test-image --cleanup --dry-run
+      - name: Build Podman test image
+        if: matrix.branch == 'podman'
+        run: docker build --pull -t ghcr.io/studyfranco/docker-forgejo-ci:podman .
+      - name: Check rootless engine and nested container
+        if: matrix.branch == 'podman'
+        run: |
+          set -eu
+          report_failure() {
+            docker compose logs --tail 50 podman 2>&1 | tee -a "$RUNNER_TEMP/engine.log" || true
+            docker compose run --rm --no-deps --entrypoint sh podman -c '
+              id
+              ls -la /usr/bin/newuidmap /usr/bin/newgidmap /home/podman /run/engine /run/api 2>&1 || true
+              cat /etc/passwd /etc/group /etc/subuid /etc/subgid 2>&1 || true
+              podman --log-level=debug info 2>&1 | tail -n 40 || true
+            ' 2>&1 | tee -a "$RUNNER_TEMP/engine.log" || true
+            grep -Ei 'error|failed|denied|cannot|invalid|unable|not found' "$RUNNER_TEMP/engine.log" | tail -8 | while IFS= read -r line; do
+              echo "::error title=Podman::${line:0:500}"
+            done
+          }
+          trap report_failure ERR
+          exec 2> >(tee "$RUNNER_TEMP/engine.log" >&2)
+          export PODMAN_ROOT="$RUNNER_TEMP"
+          for ids in 2002:2002 3000:3100; do
+            export PUID="${ids%:*}" PGID="${ids#*:}"
+            base="$PODMAN_ROOT/podman-$PUID-$PGID"
+            sudo install -d -m 700 -o "$PUID" -g "$PGID" "$base/api" "$base/home"
+            docker compose up --pull never --wait --wait-timeout 90 podman
+            docker compose exec -T podman sh -ec "test \$(id -u) = $PUID && test \$(id -g) = $PGID"
+            docker compose exec -T podman podman --remote --url=unix:///run/api/podman.sock run --rm --user 1234:2345 docker.io/library/alpine:latest id
+            docker compose down
+          done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
