@@ -1,14 +1,17 @@
 FROM ghcr.io/studyfranco/docker-baseimages-debian:testing-minimal
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG PODMAN_UID=2002
+ARG PODMAN_GID=2002
 
 RUN set -eux \
+    && test "$PODMAN_UID" -gt 0 && test "$PODMAN_GID" -gt 0 \
     && apt-get update \
     && apt-get install -y --no-install-recommends podman uidmap passt fuse-overlayfs aardvark-dns \
     && apt-get clean \
     && rm -rf /var/cache/apt/* /var/lib/apt/lists/* /var/log/apt/* \
-    && groupadd --gid 2002 podman \
-    && useradd --create-home --uid 2002 --gid 2002 podman \
+    && groupadd --gid "$PODMAN_GID" podman \
+    && useradd --create-home --uid "$PODMAN_UID" --gid "$PODMAN_GID" podman \
     && grep -q '^podman:' /etc/subuid \
     && grep -q '^podman:' /etc/subgid \
     && install -d -m 700 -o podman -g podman /run/engine /run/api /home/podman/.local/share/containers \
@@ -18,5 +21,5 @@ RUN set -eux \
 
 ENV HOME=/home/podman XDG_RUNTIME_DIR=/run/engine
 USER podman
-RUN --network=none test "$(id -u)" = 2002 && podman --version && command -v pasta newuidmap newgidmap fuse-overlayfs
+RUN --network=none test "$(id -u)" = "$PODMAN_UID" && test "$(id -g)" = "$PODMAN_GID" && podman --version && command -v pasta newuidmap newgidmap fuse-overlayfs
 CMD ["podman", "system", "service", "--time=0", "unix:///run/api/podman.sock"]
