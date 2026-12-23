@@ -4,7 +4,10 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 RUN set -eux \
     && apt-get update \
-    && apt-get install -y --no-install-recommends podman uidmap passt fuse-overlayfs aardvark-dns \
+    && apt-get install -y --no-install-recommends podman uidmap libcap2-bin passt fuse-overlayfs aardvark-dns \
+    && chmod u-s /usr/bin/newuidmap /usr/bin/newgidmap \
+    && setcap cap_setuid=ep /usr/bin/newuidmap \
+    && setcap cap_setgid=ep /usr/bin/newgidmap \
     && apt-get clean \
     && rm -rf /var/cache/apt/* /var/lib/apt/lists/* /var/log/apt/* \
     && echo 'podman:100000:65536' > /etc/subuid \
