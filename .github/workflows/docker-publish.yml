@@ -1,7 +1,7 @@
 name: Docker
 on:
   push:
-    branches: &images [stable, testing, common, rust, web, e2e]
+    branches: &images [stable, testing, common, rust, python, web, e2e]
   pull_request:
     branches: *images
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         branch: [common, stable, testing]
-    steps:
+    steps: &publish
       - id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -71,3 +71,11 @@ jobs:
           IMAGE: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
+
+  python:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        branch: [python]
+    steps: *publish
