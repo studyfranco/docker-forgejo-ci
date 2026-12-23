@@ -5,8 +5,8 @@ on that branch. The default branch hosts the workflows and runner examples.
 
 | Branch / GHCR tag | Base | Purpose |
 | --- | --- | --- |
-| stable, testing | Debian slim of the same suite | Docker CLI and Buildx, no daemon |
-| common | debian:testing-slim | Git, Node.js, non-root CI user |
+| stable, testing | Minimal Debian of the same suite | Docker CLI and Buildx, no daemon |
+| common | docker-baseimages-debian:testing-minimal | Git, Node.js, non-root CI user |
 | rust | common | Rust compiler, Cargo, Clippy, rustfmt |
 | python | common | Python and pip in a writable virtual environment |
 | web | python | Playwright, Chromium, Firefox, FFmpeg |

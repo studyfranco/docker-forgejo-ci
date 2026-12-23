@@ -42,6 +42,14 @@ jobs:
         with:
           ref: ${{ matrix.branch }}
           persist-credentials: false
+      - name: Verify temporary test image reuse on the local engine
+        if: matrix.branch == 'testing'
+        run: |
+          image=$(python3 ci-test-image python python3-numpy)
+          docker run --rm "$image" python3 -c 'import numpy, os; assert os.getuid() != 0'
+          second=$(python3 ci-test-image python python3-numpy)
+          test "$image" = "$second"
+          python3 ci-test-image --cleanup --dry-run
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
