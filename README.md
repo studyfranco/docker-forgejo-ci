@@ -94,3 +94,30 @@ The example assumes an existing plaintext service on a private, isolated network
 with no untrusted peers. Anyone reaching it controls DinD. Do not expose port
 2375 to the host or LAN. If TLS is enabled, preserve TLS verification, matching
 server names and client certificates. Do not switch a TLS service to plaintext.
+
+## Temporary Debian test environments on Forgejo
+
+Use the trusted `testing` runner with an isolated, persistent Docker daemon.
+The job container includes `ci-test-image`. No sudo, registry credentials or
+additional packages are needed in the project image. For example, after checkout:
+
+```yaml
+- name: Test with Debian NumPy
+  run: |
+    image=$(ci-test-image python python3-numpy)
+    docker run --rm -i "$image" python3 - < tests/check_numpy.py
+```
+
+The helper pulls the base to resolve its digest. It builds only when the exact
+base and normalized package list have no matching image under 15 days old.
+It accepts common, python, rust, web or e2e and unversioned package names.
+APT runs at build time. The resulting container runs as ci. The example streams
+one script over stdin because the job's workspace path may not exist on DinD.
+Nothing is pushed. Do not share the daemon with untrusted builds.
+
+The daily Forgejo workflow on common runs at 02:37 UTC. It removes only expired
+local tags named stdd-test with the helper's label, skips images referenced by
+containers and never forces removal. The TTL is measured from creation, not use.
+Preview with `ci-test-image --cleanup --dry-run`. Each daemon needs its own
+scheduled run if several runners share this label. Registry versions and
+BuildKit cache are separate. Check disk use with `docker system df`.
