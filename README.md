@@ -115,9 +115,19 @@ APT runs at build time. The resulting container runs as ci. The example streams
 one script over stdin because the job's workspace path may not exist on DinD.
 Nothing is pushed. Do not share the daemon with untrusted builds.
 
-The daily Forgejo workflow on common runs at 02:37 UTC. It removes only expired
+The daily Forgejo workflow on common runs at 02:37 UTC. Its first step removes expired
 local tags named stdd-test with the helper's label, skips images referenced by
 containers and never forces removal. The TTL is measured from creation, not use.
 Preview with `ci-test-image --cleanup --dry-run`. Each daemon needs its own
 scheduled run if several runners share this label. Registry versions and
 BuildKit cache are separate. Check disk use with `docker system df`.
+
+The second step removes dangling images bearing this repository's OCI source
+label, regardless of age. When a new pull replaces :web, the previous image
+becomes eligible if no tag or container still references it. A remote update
+alone does not change the local tag. There is no global prune or registry
+deletion. Preview candidates on the isolated daemon with:
+
+```sh
+docker image ls --filter dangling=true --filter 'label=org.opencontainers.image.source=https://github.com/studyfranco/docker-forgejo-ci'
+```

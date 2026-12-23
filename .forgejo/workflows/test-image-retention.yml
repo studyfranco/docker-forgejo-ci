@@ -1,4 +1,4 @@
-name: Expire local test images
+name: Clean local CI images
 "on":
   schedule:
     - cron: '37 2 * * *'
@@ -12,4 +12,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Remove unused test tags older than 15 days
-        run: ci-test-image --cleanup
+        run: |
+          if command -v ci-test-image >/dev/null 2>&1; then
+            ci-test-image --cleanup
+          else
+            echo "Test cache cleanup unavailable on this runner" >&2
+            exit 1
+          fi
+      - name: Drop superseded untagged runner images regardless of age
+        if: success() || failure()
+        run: |
+          docker image prune --force --filter 'label=org.opencontainers.image.source=https://github.com/studyfranco/docker-forgejo-ci'
