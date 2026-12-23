@@ -131,3 +131,9 @@ deletion. Preview candidates on the isolated daemon with:
 ```sh
 docker image ls --filter dangling=true --filter 'label=org.opencontainers.image.source=https://github.com/studyfranco/docker-forgejo-ci'
 ```
+
+**Check runner capabilities** is a manual, checkout-free probe. It checks the
+testing job's CLI, daemon, default builder and helper. The local image flags
+image_1 to image_5 refer to common, python, rust, web and e2e in that order.
+An unknown result means the daemon was unreachable. A cache miss is not a
+registry failure. The probe does not install, build or delete anything.

@@ -1,0 +1,52 @@
+name: Check runner capabilities
+"on":
+  workflow_dispatch: {}
+jobs:
+  probe:
+    runs-on: 'testing'
+    container:
+      image: 'ghcr.io/studyfranco/docker-forgejo-ci:testing'
+    timeout-minutes: 5
+    steps:
+      - name: Probe this job without checkout or installation
+        id: tools
+        shell: sh
+        run: |
+          set -eu
+          required=' test_image '
+          missing=0
+          output=${FORGEJO_OUTPUT:-${GITHUB_OUTPUT:-}}
+          record() {
+            printf '%s=%s\n' "$1" "$2"
+            if [ -n "$output" ]; then printf '%s=%s\n' "$1" "$2" >> "$output"; fi
+            case "$required" in
+              *" $1 "*) if [ "$2" != yes ]; then missing=1; fi ;;
+            esac
+          }
+          probe() {
+            key=$1
+            shift
+            if "$@" >/dev/null 2>&1; then record "$key" yes; else record "$key" no; fi
+          }
+          for tool in git node python3 cargo rustc jq playwright; do
+            probe "$tool" "$tool" --version
+          done
+          probe pip python3 -m pip --version
+          probe docker docker --version
+          engine=no
+          builder=no
+          helper=no
+          if docker info >/dev/null 2>&1; then
+            engine=yes
+            if docker buildx inspect default >/dev/null 2>&1; then builder=yes; fi
+            if [ "$builder" = yes ] && ci-test-image --help >/dev/null 2>&1; then helper=yes; fi
+          fi
+          record engine "$engine"
+          record builder "$builder"
+          record test_image "$helper"
+          if [ "$engine" = yes ]; then probe image_1 docker image inspect 'ghcr.io/studyfranco/docker-forgejo-ci:common'; else record image_1 unknown; fi
+          if [ "$engine" = yes ]; then probe image_2 docker image inspect 'ghcr.io/studyfranco/docker-forgejo-ci:python'; else record image_2 unknown; fi
+          if [ "$engine" = yes ]; then probe image_3 docker image inspect 'ghcr.io/studyfranco/docker-forgejo-ci:rust'; else record image_3 unknown; fi
+          if [ "$engine" = yes ]; then probe image_4 docker image inspect 'ghcr.io/studyfranco/docker-forgejo-ci:web'; else record image_4 unknown; fi
+          if [ "$engine" = yes ]; then probe image_5 docker image inspect 'ghcr.io/studyfranco/docker-forgejo-ci:e2e'; else record image_5 unknown; fi
+          exit "$missing"
