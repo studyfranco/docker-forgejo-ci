@@ -1,18 +1,19 @@
 # syntax=docker/dockerfile:1
-ARG COMMON_IMAGE=ghcr.io/studyfranco/docker-forgejo-ci:common
-FROM ${COMMON_IMAGE}
+ARG PYTHON_IMAGE=ghcr.io/studyfranco/docker-forgejo-ci:python
+FROM ${PYTHON_IMAGE}
 USER root
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 ARG DEBIAN_FRONTEND=noninteractive
 RUN set -eu \
     && apt-get update \
-    && apt-get install -y --no-install-recommends chromium ffmpeg python3-pip fonts-liberation fonts-noto-color-emoji \
+    && apt-get install -y --no-install-recommends chromium ffmpeg fonts-liberation fonts-noto-color-emoji \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
-# Python Playwright is absent from testing/main. Its Firefox requires upstream patches.
-RUN python3 -m pip install --no-cache-dir --break-system-packages --ignore-installed playwright \
-    && python3 -m playwright install firefox && chmod -R a+rX /opt/browsers
+RUN install -d -o ci -g ci /opt/browsers
 USER ci
+# Python Playwright is absent from testing/main. Its Firefox requires upstream patches.
+RUN python3 -m pip install --no-cache-dir playwright \
+    && python3 -m playwright install firefox
 RUN --network=none python3 -m pip check
 RUN --network=none ffmpeg -version
 RUN --network=none python3 - <<'PY'
