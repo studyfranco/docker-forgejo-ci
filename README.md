@@ -38,16 +38,17 @@ at build time. For reproducible deployments pin the runner image by digest.
 
 The `podman` branch provides a standalone rootless Podman engine image for future
 Forgejo CI runners. It uses `docker-baseimages-debian:testing-minimal` with `podman`,
-`uidmap` (keeping Debian's setuid `newuidmap`/`newgidmap`), `passt`, `fuse-overlayfs`
-and `aardvark-dns`, configured with `cgroupfs`, `cgroups="disabled"` and subordinate
-IDs `100000-165535`.
+`uidmap` (keeping Debian's setuid `newuidmap`/`newgidmap`), `slirp4netns`, `fuse-overlayfs`
+and `aardvark-dns`, configured with `cgroupfs`, `cgroups="disabled"`,
+`default_rootless_network_cmd="slirp4netns"` and subordinate IDs `100000-165535`.
 
 Runtime UID/GID (`PUID`/`PGID`, default `2002:2002`) are injected by Compose via
 read-only `/etc/passwd` and `/etc/group` configs with a `tmpfs` `/run/engine`. The
-outer Docker service runs `privileged: true` so nested rootless user namespaces
-(`newuidmap`/`newgidmap` setuid) and `fuse-overlayfs` work on Linux hosts/CI, while
-the Podman daemon itself runs as non-root `PUID:PGID`. See `compose.yml` and
-`README.md` on the `podman` branch for deployment steps.
+outer Docker service runs `init: true` (so `podman` does not reexec as PID 1) and
+`privileged: true` so nested rootless user namespaces (`newuidmap`/`newgidmap` setuid)
+and `fuse-overlayfs` work on Linux hosts/CI, while the Podman daemon itself runs as
+non-root `PUID:PGID`. See `compose.yml` and `README.md` on the `podman` branch for
+deployment steps.
 
 The runner should mount only the `api` directory (`0700`, owned by `PUID:PGID`)
 read-only under `/run/engine` and use `DOCKER_HOST=unix:///run/engine/podman.sock`
