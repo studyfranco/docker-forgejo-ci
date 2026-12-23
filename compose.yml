@@ -1,0 +1,36 @@
+services:
+  podman:
+    image: ghcr.io/studyfranco/docker-forgejo-ci:podman
+    restart: unless-stopped
+    user: "${PUID:-2002}:${PGID:-2002}"
+    devices:
+      - /dev/fuse
+      - /dev/net/tun
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+    configs:
+      - source: podman-passwd
+        target: /etc/passwd
+      - source: podman-group
+        target: /etc/group
+    tmpfs:
+      - /run/engine:uid=${PUID:-2002},gid=${PGID:-2002},mode=0700
+    volumes:
+      - ${PODMAN_ROOT:-/srv/dockerd/forgejo}/podman-${PUID:-2002}-${PGID:-2002}/api:/run/api
+      - ${PODMAN_ROOT:-/srv/dockerd/forgejo}/podman-${PUID:-2002}-${PGID:-2002}/home:/home/podman
+    healthcheck:
+      test: ["CMD", "podman", "--remote", "--url=unix:///run/api/podman.sock", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+configs:
+  podman-passwd:
+    content: |
+      root:x:0:0:root:/root:/bin/sh
+      podman:x:${PUID:-2002}:${PGID:-2002}:Podman:/home/podman:/bin/sh
+  podman-group:
+    content: |
+      root:x:0:
+      podman:x:${PGID:-2002}:

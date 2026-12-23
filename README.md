@@ -1,23 +1,23 @@
-# Podman rootless pour Forgejo Runner
+# Podman rootless dans Docker
 
-Image de service ghcr.io/studyfranco/docker-forgejo-ci:podman basée sur testing-minimal.
-Le runner utilise DOCKER_HOST=unix:///run/engine/podman.sock en montant le volume /run/api du moteur sous /run/engine en lecture seule.
-Garder container.docker_host à "-" pour les jobs. Ne jamais exposer le socket sur TCP.
+Une seule image pour différents comptes. Compose 2.24.4+ fournit les fichiers passwd et group en lecture seule. Définir PUID et PGID dans .env (valeurs par défaut 2002 et 2002). Choisir des entiers de 1 à 65534 réservés au service. Le compte podman dispose des identifiants subordonnés 100000 à 165535 dans le moteur. Éviter les chevauchements avec les comptes de l’hôte.
 
-UID et GID 2002 par défaut. Stockage persistant dans /home/podman/.local/share/containers.
-Le moteur imbriqué nécessite les espaces de noms utilisateur, les helpers setuid et les périphériques /dev/fuse et /dev/net/tun.
-Les restrictions seccomp et AppArmor du moteur extérieur peuvent bloquer le démarrage.
-Le service n’applique pas de limites cgroup internes. Limiter le conteneur extérieur.
-Aucun accès au socket Docker hôte. Réserver le socket Podman au runner dédié.
-
-## Choisir les identifiants
-
-Depuis cette branche, construire une fois avec deux identifiants non nuls disponibles dans la base Debian.
+Exemple de préparation avec un fichier .env de confiance et le chemin par défaut, depuis le dossier Compose.
 
 ```sh
-docker build --build-arg PODMAN_UID=3000 --build-arg PODMAN_GID=3100 -t local/forgejo-podman:3000-3100 .
+set -a
+. ./.env
+set +a
+base="${PODMAN_ROOT:-/srv/dockerd/forgejo}/podman-$PUID-$PGID"
+sudo install -d -m 700 -o "$PUID" -g "$PGID" "$base/api" "$base/home"
+docker compose config --quiet
+docker compose pull podman
+docker compose up -d --wait podman
+docker compose exec podman id
+docker compose exec podman podman --remote --url=unix:///run/api/podman.sock run --rm docker.io/library/alpine:latest id
 ```
 
-Le compte interne reste podman. Utiliser les mêmes identifiants pour le runner et son répertoire /data.
-Créer des volumes de socket et de stockage distincts si les identifiants changent.
-Ne pas modifier récursivement les propriétaires des couches rootless.
+Changer les deux valeurs et préparer les nouveaux répertoires suffit. Les couches des anciens comptes restent sur disque. Ne jamais modifier récursivement leurs propriétaires.
+
+Le runner monte uniquement le répertoire api sous /run/engine en lecture seule et utilise DOCKER_HOST=unix:///run/engine/podman.sock. Garder container.docker_host à "-" pour les jobs. L’accès au socket permet de piloter tout le moteur.
+Le moteur imbriqué nécessite les namespaces utilisateur, les helpers setuid et les périphériques /dev/fuse et /dev/net/tun. Seccomp et AppArmor sont relâchés sur ce service. Réserver cette variante à une machine de confiance. Les cgroups internes sont désactivés.
