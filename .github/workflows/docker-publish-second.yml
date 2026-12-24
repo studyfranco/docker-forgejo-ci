@@ -5,8 +5,8 @@ on:
     types: [completed]
 
 concurrency:
-  group: docker-second
-  cancel-in-progress: false
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
