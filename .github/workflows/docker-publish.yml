@@ -29,14 +29,14 @@ jobs:
           persist-credentials: false
       - run: docker build --pull .
 
-  base:
+  build:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         branch: [common, podman]
-    steps: &publish
+    steps:
       - id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -111,30 +111,3 @@ jobs:
           IMAGE: ${{ steps.meta.outputs.tags }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
-
-  layer2:
-    needs: base
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        branch: [python, build-image, rust]
-    steps: *publish
-
-  layer3:
-    needs: layer2
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        branch: [web]
-    steps: *publish
-
-  layer4:
-    needs: layer3
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        branch: [e2e]
-    steps: *publish
