@@ -6,7 +6,7 @@ on that branch. The default branch (`common`) hosts the GitHub Actions workflows
 | Branch / GHCR tag | Base | Purpose |
 | --- | --- | --- |
 | podman | docker-baseimages-debian:testing-minimal | Rootless Podman service (`unix:///run/api/podman.sock`) |
-| build-image | docker-baseimages-debian:testing-minimal | Image builder client (`podman-remote`, `git`, `node`, `jq`), no daemon |
+| build-image | common | Image builder client (`podman-remote`, `jq`), no daemon |
 | common | docker-baseimages-debian:testing-minimal | Git, Node.js, non-root CI user |
 | rust | common | Rust compiler, Cargo, Clippy, rustfmt |
 | python | common | Python and pip in a writable virtual environment |
@@ -28,7 +28,7 @@ browsers. E2E checks the integration tools without mounting a Docker socket.
 Dockerfile linting is optional and is outside the runtime image.
 
 GitHub Actions publishes signed images under `ghcr.io/studyfranco/docker-forgejo-ci`.
-**Docker** builds `common`, `podman` and `build-image` in parallel, then `python`.
+**Docker** builds `common` and `podman` in parallel, then `python` and `build-image`.
 **Docker second** publishes `rust` and `web` in parallel, and **Docker third** builds `e2e`
 after both succeed. Push an image branch, dispatch **Docker**, or let the weekly schedule run
 to refresh the set. PRs build the proposed Dockerfile without publishing. Parent tags are resolved
