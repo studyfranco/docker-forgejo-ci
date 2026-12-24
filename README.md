@@ -5,10 +5,8 @@ Image cliente légère **sans démon** destinée au runner `forgejo_runner_sock`
 
 ## Base & outils
 
-- Base : `ghcr.io/studyfranco/docker-baseimages-debian:testing-minimal`
-- Paquets Debian : `git`, `tar`, `gzip`, `nodejs` (requis pour les actions JS Forgejo comme
-  `actions/checkout`), `podman-remote`, `jq`
-- Exécution : utilisateur non-root `ci` (UID `10001`)
+- Base : `ghcr.io/studyfranco/docker-forgejo-ci:common` (`git`, `tar`, `gzip`, `nodejs`, `USER ci` UID `10001`)
+- Paquets Debian ajoutés : `podman-remote`, `jq`
 - Vérification hors-ligne au build : versions de `git`, `node`, `podman-remote`, `jq`, et absence
   de `ssh`, `sudo`, `npm`, `curl`, `wget`, `docker`, `dockerd`, `podman`.
 
