@@ -16,4 +16,4 @@ RUN set -eux \
 RUN --network=none podman --version && command -v slirp4netns newuidmap newgidmap fuse-overlayfs && test -x /usr/sbin/nft && test -u /usr/bin/newuidmap && test -u /usr/bin/newgidmap
 ENV HOME=/home/podman USER=podman XDG_RUNTIME_DIR=/run/engine
 USER nobody
-CMD ["podman", "system", "service", "--time=0", "unix:///run/api/podman.sock"]
+CMD ["sh", "-c", "umask 0007 && exec podman system service --time=0 unix:///run/api/podman.sock"]
