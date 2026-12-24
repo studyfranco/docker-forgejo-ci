@@ -10,7 +10,7 @@ RUN set -eux \
     && echo 'podman:100000:65536' > /etc/subuid \
     && cp /etc/subuid /etc/subgid \
     && mkdir -p /etc/containers \
-    && printf '[engine]\ncgroup_manager="cgroupfs"\nevents_logger="file"\n[containers]\ncgroups="disabled"\n[network]\ndefault_rootless_network_cmd="slirp4netns"\n' > /etc/containers/containers.conf \
+    && printf '[engine]\ncgroup_manager="cgroupfs"\nevents_logger="file"\n[containers]\ncgroups="disabled"\ndns_servers=["10.0.2.3"]\n[network]\ndefault_rootless_network_cmd="slirp4netns"\n' > /etc/containers/containers.conf \
     && printf '[storage]\ndriver="overlay"\n[storage.options.overlay]\nmount_program="/usr/bin/fuse-overlayfs"\n' > /etc/containers/storage.conf
 
 RUN --network=none podman --version && command -v slirp4netns newuidmap newgidmap fuse-overlayfs && test -x /usr/sbin/nft && test -u /usr/bin/newuidmap && test -u /usr/bin/newgidmap
