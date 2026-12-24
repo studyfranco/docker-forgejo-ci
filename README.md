@@ -28,11 +28,11 @@ browsers. E2E checks the integration tools without mounting a Docker socket.
 Dockerfile linting is optional and is outside the runtime image.
 
 GitHub Actions publishes signed images under `ghcr.io/studyfranco/docker-forgejo-ci`
-from a single layered **Docker** workflow:
-1. `base` (from `testing-minimal`): `common`, `podman`
-2. `layer2` (from `common`): `python`, `build-image`, `rust`
-3. `layer3` (from `python`): `web`
-4. `layer4` (from `web`): `e2e`
+using four chained workflows (same layout as `games-docker`):
+1. **Docker** (`docker-publish.yml`, from `testing-minimal`): `common`, `podman`
+2. **Docker second** (`docker-publish-second.yml`, from `common`): `python`, `build-image`, `rust`
+3. **Docker third** (`docker-publish-third.yml`, from `python`): `web`
+4. **Docker fourth** (`docker-publish-fourth.yml`, from `web`): `e2e`
 
 Push an image branch, dispatch **Docker**, or let the weekly schedule run to refresh
 the set. PRs build the proposed Dockerfile without publishing. Parent tags are resolved
