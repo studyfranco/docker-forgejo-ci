@@ -1,7 +1,7 @@
 name: Docker
 on:
   push:
-    branches: &images [stable, testing, podman, common, rust, python, web, e2e]
+    branches: &images [podman, build-image, common, rust, python, web, e2e]
   pull_request:
     branches: *images
   workflow_dispatch:
@@ -35,21 +35,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [common, stable, testing, podman]
+        branch: [common, podman, build-image]
     steps: &publish
       - id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: ${{ matrix.branch }}
           persist-credentials: false
-      - name: Verify temporary test image reuse on the local engine
-        if: matrix.branch == 'testing'
-        run: |
-          image=$(python3 ci-test-image python python3-numpy)
-          docker run --rm "$image" python3 -c 'import numpy, os; assert os.getuid() != 0'
-          second=$(python3 ci-test-image python python3-numpy)
-          test "$image" = "$second"
-          python3 ci-test-image --cleanup --dry-run
       - name: Build Podman test image
         if: matrix.branch == 'podman'
         run: docker build --pull -t ghcr.io/studyfranco/docker-forgejo-ci:podman .
