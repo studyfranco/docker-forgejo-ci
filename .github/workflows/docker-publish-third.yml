@@ -50,7 +50,7 @@ jobs:
             ${{ steps.meta.outputs.labels }}
             org.opencontainers.image.revision=${{ steps.checkout.outputs.commit }}
           cache-from: type=gha,scope=${{ matrix.branch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.branch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.branch }},ignore-error=true
       - name: Sign published digest
         env:
           IMAGE: ${{ steps.meta.outputs.tags }}
