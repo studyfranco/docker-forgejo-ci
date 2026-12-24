@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [common, podman, build-image]
+        branch: [common, podman]
     steps: &publish
       - id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -116,6 +116,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        branch: [python]
+        branch: [python, build-image]
     steps: *publish
