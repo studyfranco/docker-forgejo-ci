@@ -1,7 +1,7 @@
 name: Docker
 on:
   push:
-    branches: &images [podman, build-image, common, rust, python, web, e2e]
+    branches: &images [common, podman, python, build-image, rust, web, e2e]
   pull_request:
     branches: *images
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
       - run: docker build --pull .
 
-  build:
+  base:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
@@ -112,11 +112,29 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
 
-  python:
-    needs: build
+  layer2:
+    needs: base
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        branch: [python, build-image]
+        branch: [python, build-image, rust]
+    steps: *publish
+
+  layer3:
+    needs: layer2
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [web]
+    steps: *publish
+
+  layer4:
+    needs: layer3
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [e2e]
     steps: *publish
