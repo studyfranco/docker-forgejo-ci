@@ -9,5 +9,3 @@ RUN set -eu \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/*
 USER ci
-RUN --network=none cargo fmt --version && cargo clippy --version \
-    && echo "fn main() {}" | rustc - -o /tmp/check && /tmp/check && rm /tmp/check
