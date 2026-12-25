@@ -64,4 +64,4 @@ runner. It provides `podman-remote`, `git`, `tar`, `gzip`, `nodejs` (for Forgejo
 actions such as `actions/checkout`) and `jq`, running as non-root `ci` (UID `10001`).
 
 ## Last Update
-2026-12-24
+2026-12-25
